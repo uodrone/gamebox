@@ -6,6 +6,7 @@
 // Приглашение друга: игра присылает код комнаты, загрузчик добавляет к адресу ЭТОЙ страницы параметр sc_room
 // и отдаёт ссылку обратно игре. Друг открывает ссылку → загрузчик видит sc_room → игра стартует в режиме присоединения.
 // Серверного перенаправления нет (нет открытого редиректа), в ссылке нет токенов (ТЗ 3.2).
+import { FrontendConfig } from '../shared/frontend-config';
 import { GameBoxMessages, type GameToHostMessage, type HostToGameMessage } from '../shared/messages';
 
 interface EmbedOptions {
@@ -20,18 +21,18 @@ interface EmbedOptions {
 /** Одна встроенная игра на странице. */
 export class GameBoxEmbed {
   readonly iframe: HTMLIFrameElement;
-  private readonly platformOrigin: string;
+  /** Origin игры (у каждой игры свой, ТЗ 6): только с него принимаются сообщения и на него отправляются команды. */
+  private readonly gameOrigin: string;
   private readonly listeners = new Map<string, Array<(msg: GameToHostMessage) => void>>();
   private readonly onMessage = (e: MessageEvent): void => this.handleMessage(e);
 
   constructor(
     readonly host: HTMLElement,
     private readonly options: EmbedOptions,
-    platformBase: string,
+    gameUrl: string,
   ) {
-    const base = new URL(platformBase);
-    this.platformOrigin = base.origin;
-    const src = new URL(`games/${encodeURIComponent(options.game)}/`, base);
+    const src = new URL(gameUrl);
+    this.gameOrigin = src.origin;
     src.searchParams.set('embed', '1');
     src.searchParams.set('host', window.location.origin);
     if (options.site) src.searchParams.set('site', options.site);
@@ -71,11 +72,11 @@ export class GameBoxEmbed {
   }
 
   private post(msg: HostToGameMessage): void {
-    this.iframe.contentWindow?.postMessage(msg, this.platformOrigin);
+    this.iframe.contentWindow?.postMessage(msg, this.gameOrigin);
   }
 
   private handleMessage(e: MessageEvent): void {
-    if (e.origin !== this.platformOrigin || e.source !== this.iframe.contentWindow) return;
+    if (e.origin !== this.gameOrigin || e.source !== this.iframe.contentWindow) return;
     if (!GameBoxMessages.isGameMessage(e.data)) return;
     const msg = e.data;
     if (msg.type === 'resize' && Number.isFinite(msg.height)) {
@@ -119,7 +120,9 @@ export class GameBoxEmbedLoader {
     return code;
   }
 
-  static mountAll(base = GameBoxEmbedLoader.platformBase()): GameBoxEmbed[] {
+  /** Создать iframe во всех контейнерах; адреса игр берутся из config.json платформы. */
+  static async mountAll(base = GameBoxEmbedLoader.platformBase()): Promise<GameBoxEmbed[]> {
+    const config = await FrontendConfig.load(base);
     const room = GameBoxEmbedLoader.takeRoomFromUrl();
     let roomUsed = false;
     document.querySelectorAll<HTMLElement>('[data-gamebox-game]').forEach((el) => {
@@ -127,14 +130,15 @@ export class GameBoxEmbedLoader {
       el.dataset.gameboxMounted = '1';
       const d = el.dataset;
       const height = Number(d.gameboxHeight);
+      const game = d.gameboxGame ?? 'snowcraft';
       const embed = new GameBoxEmbed(el, {
-        game: d.gameboxGame ?? 'snowcraft',
+        game,
         site: d.gameboxSite ?? null,
         mode: d.gameboxMode ?? null,
         theme: d.gameboxTheme ?? null,
         room: !roomUsed && room ? room : null, // приглашение относится к первой игре на странице
         height: Number.isFinite(height) && height > 0 ? height : null,
-      }, base);
+      }, config.gameUrl(game));
       roomUsed = roomUsed || Boolean(room);
       GameBoxEmbedLoader.instances.push(embed);
     });
@@ -144,9 +148,9 @@ export class GameBoxEmbedLoader {
   static autoStart(): void {
     const base = GameBoxEmbedLoader.platformBase(); // currentScript доступен только синхронно
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => GameBoxEmbedLoader.mountAll(base));
+      document.addEventListener('DOMContentLoaded', () => void GameBoxEmbedLoader.mountAll(base));
     } else {
-      GameBoxEmbedLoader.mountAll(base);
+      void GameBoxEmbedLoader.mountAll(base);
     }
   }
 }

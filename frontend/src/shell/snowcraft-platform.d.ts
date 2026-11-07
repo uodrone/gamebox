@@ -72,6 +72,7 @@ export interface SoloResultResponse {
 }
 
 export interface GameBoxApi {
+  baseUrl: string;
   token: string | null;
   player: GuestPlayer | null;
   wsUrl(ticket: string): string;

@@ -25,7 +25,7 @@ cd frontend && npm install && npm run build && cd ..
 cd server/src/GameBox.Server && dotnet run
 ```
 
-Откройте http://localhost:5080 — каталог игр. Страница игры: http://localhost:5080/games/snowcraft/. Пример встраивания на «чужой сайт»: http://localhost:5080/embed-demo.html.
+Откройте http://localhost:5080 — каталог игр. Страница игры живёт на собственном origin: http://snowcraft.localhost:5080/ (браузеры направляют `*.localhost` на эту машину; тот же сервер отличает игру по имени хоста). Пример встраивания на «чужой сайт»: http://localhost:5080/embed-demo.html.
 
 Дуэль на одной машине: нажмите «Пригласить друга» и откройте ссылку в другой вкладке (у каждой вкладки свой гостевой игрок).
 
@@ -131,6 +131,8 @@ docker compose -f deploy/dev/compose.yml up --build      # платформа :8
 ```
 
 События игры приходят на элемент как `gamebox:ready`, `gamebox:matchStart`, `gamebox:matchEnd`, `gamebox:result`, `gamebox:invite`.
+
+**У каждой игры свой origin** (ТЗ 6): платформа — `PLATFORM_DOMAIN` (каталог, `embed.js`), SnowCraft — `SNOWCRAFT_DOMAIN`, поэтому хранилища игр (sessionStorage с токенами, localStorage) не пересекаются. Адреса берутся из `config.json` рядом со статикой: `{ "api": адрес сервера игр, "games": { "snowcraft": адрес страницы игры } }`. В продакшене его собирает Caddy из переменных окружения контейнера frontend (`deploy/caddy/config.json` — шаблон), в разработке отдаёт GameBoxServer (`GameBox:Frontend`). Загрузчик строит iframe на origin игры и принимает сообщения только с него; старые ссылки `платформа/games/snowcraft/…` перенаправляются на домен игры. Страница входа Identity возвращает на `auth/callback.html` origin игры, CORS сервера игр и Identity разрешён для него.
 
 ## Правило кода
 

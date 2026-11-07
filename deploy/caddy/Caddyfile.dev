@@ -1,4 +1,5 @@
-# Разработка в контейнерах: статика + API/WebSocket GameBox на одном origin (как в продакшене за прокси).
+# Разработка в контейнерах: платформа http://localhost:8081, игра на собственном origin http://snowcraft.localhost:8081,
+# API и WebSocket GameBox — на origin платформы (CORS разрешён для origin игры).
 {
 	admin off
 	auto_https off
@@ -8,12 +9,21 @@
 	@api path /api/* /ws /health
 	reverse_proxy @api gamebox:8080
 
+	@config path /config.json
+	header @config Access-Control-Allow-Origin "*"
+	respond @config `{"api":"http://localhost:8081","games":{"snowcraft":"http://snowcraft.localhost:8081/"}}` 200
+
 	root * /srv
 	map {query.site} {frame_ancestors} {
 		dev-demo "'self' http://localhost:8081"
 		default  "'self'"
 	}
-	@games path /games/*
-	header @games Content-Security-Policy "frame-ancestors {frame_ancestors}"
+	@gameRoot {
+		host snowcraft.localhost
+		path /
+	}
+	rewrite @gameRoot /games/snowcraft/
+	@game host snowcraft.localhost
+	header @game Content-Security-Policy "frame-ancestors {frame_ancestors}"
 	file_server
 }

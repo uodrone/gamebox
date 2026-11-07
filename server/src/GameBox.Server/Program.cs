@@ -92,6 +92,8 @@ await DatabaseMigrator.MigrateAsync(app.Services, app.Logger);
 app.UseForwardedHeaders();
 app.UseGameBoxObservability();
 app.UseExceptionHandler();
+// статика Frontend в разработке: config.json и страницы игр на их собственных origin (*.localhost)
+if (!string.IsNullOrEmpty(app.Configuration["GameBox:StaticRoot"])) app.UseMiddleware<DevFrontendMiddleware>();
 app.UseMiddleware<EmbedPolicyMiddleware>();
 app.UseCors();
 app.UseRateLimiter();

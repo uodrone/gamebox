@@ -12,6 +12,8 @@ RUN cd games/snowcraft/client && npm run build && cd ../../../frontend && npm ru
 FROM caddy:2-alpine
 COPY --from=build /src/frontend/dist /srv
 COPY deploy/caddy/Caddyfile.static /etc/caddy/Caddyfile
+# config.json — шаблон Caddy: адреса API и игр подставляются из переменных окружения контейнера
+COPY deploy/caddy/config.json /srv/config.json
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
 USER 1000
 EXPOSE 8080

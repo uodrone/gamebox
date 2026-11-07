@@ -35,6 +35,9 @@ public sealed class GameBoxOptions
     /// </summary>
     public Dictionary<string, string[]> EmbedSites { get; set; } = [];
 
+    /// <summary>Адреса для статики Frontend в разработке (config.json, origin игр).</summary>
+    public FrontendOptions Frontend { get; set; } = new();
+
     /// <summary>Каталог со статикой Frontend для локальной разработки (в продакшене статика на VPS/CDN).</summary>
     public string? StaticRoot { get; set; }
 

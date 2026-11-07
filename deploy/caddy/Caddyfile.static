@@ -1,5 +1,7 @@
-# Статика Frontend (контейнер frontend). Заголовок frame-ancestors строится по публичному ключу сайта
-# из параметра ?site= (ТЗ 6). Регистрация сайтов на старте — вручную, здесь.
+# Статика Frontend (контейнер frontend) для двух видов доменов (ТЗ 6):
+#   PLATFORM_DOMAIN  — каталог, загрузчик embed.js, config.json;
+#   SNOWCRAFT_DOMAIN — страница игры в корне собственного origin (хранилища игр не пересекаются).
+# Заголовок frame-ancestors строится по публичному ключу сайта из ?site=. Регистрация сайтов на старте — вручную, здесь.
 {
 	admin off
 	auto_https off
@@ -15,12 +17,33 @@
 		default          "'self'"
 	}
 
-	@games path /games/*
-	header @games Content-Security-Policy "frame-ancestors {frame_ancestors}"
+	# адреса API и игр для страниц и загрузчика: собираются из переменных окружения контейнера
+	@config path /config.json
+	templates @config {
+		mime application/json
+	}
+	header @config Access-Control-Allow-Origin "*"
+	header @config Cache-Control "no-cache"
+
+	# домен игры: страница игры в корне, её можно встраивать
+	@game host {$SNOWCRAFT_DOMAIN}
+	@gameRoot {
+		host {$SNOWCRAFT_DOMAIN}
+		path /
+	}
+	rewrite @gameRoot /games/snowcraft/
+	header @game Content-Security-Policy "frame-ancestors {frame_ancestors}"
+
+	# на домене платформы страницы игры нет: старые ссылки ведут на домен игры
+	@platformGame {
+		not host {$SNOWCRAFT_DOMAIN}
+		path /games/snowcraft /games/snowcraft/*
+	}
+	redir @platformGame https://{$SNOWCRAFT_DOMAIN}/?{query} 302
+
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy strict-origin-when-cross-origin
 
-	# неизменяемые сборки игр можно кешировать долго
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=300"
 

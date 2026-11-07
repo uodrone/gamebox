@@ -1,7 +1,7 @@
 # Локальная разработка в контейнерах (Docker Desktop + WSL2 на Windows): всё на одной машине, без туннеля.
 # Запуск из корня репозитория: docker compose -f deploy/dev/compose.yml up --build
 # Без контейнеров: dotnet run в server/src/GameBox.Server (статика берётся из frontend/dist) и в server/src/GameBox.Identity.
-# Адреса: платформа http://localhost:8081, Identity http://localhost:8082, письма http://localhost:8025.
+# Адреса: платформа http://localhost:8081, игра http://snowcraft.localhost:8081, Identity http://localhost:8082, письма http://localhost:8025.
 name: gamebox-dev
 
 services:
@@ -23,6 +23,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       GameBox__TokenSecret: dev-only-secret-change-me-0123456789abcdef
       GameBox__AllowedOrigins__0: http://localhost:8081
+      GameBox__AllowedOrigins__1: http://snowcraft.localhost:8081
       GameBox__DevAccounts: "true"
       ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=dev-gamebox
       # токены Identity: issuer — адрес для браузера, ключи — напрямую по сети Docker
@@ -39,9 +40,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development # временные ключи подписи, HTTP без TLS
       Identity__Issuer: http://localhost:8082/
-      Identity__RedirectUris__0: http://localhost:8081/auth/callback.html
-      Identity__PostLogoutRedirectUris__0: http://localhost:8081/auth/callback.html
-      Identity__AllowedOrigins__0: http://localhost:8081
+      Identity__RedirectUris__0: http://snowcraft.localhost:8081/auth/callback.html
+      Identity__PostLogoutRedirectUris__0: http://snowcraft.localhost:8081/auth/callback.html
+      Identity__AllowedOrigins__0: http://snowcraft.localhost:8081
       Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
       ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=dev-identity
       Email__Mode: Smtp

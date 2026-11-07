@@ -32,6 +32,7 @@ services:
     environment:
       GameBox__TokenSecret: ${GAMEBOX_TOKEN_SECRET:?задайте в .env}
       GameBox__AllowedOrigins__0: https://${PLATFORM_DOMAIN:?задайте в .env}
+      GameBox__AllowedOrigins__1: https://${SNOWCRAFT_DOMAIN:?задайте в .env}
       GameBox__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
       ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=${GAMEBOX_DB_PASSWORD}
       # токены Identity проверяются локально; ключи (JWKS) берутся по внутренней сети
@@ -49,9 +50,10 @@ services:
         condition: service_healthy
     environment:
       Identity__Issuer: https://${IDENTITY_DOMAIN:?задайте в .env}/
-      Identity__RedirectUris__0: https://${PLATFORM_DOMAIN}/auth/callback.html
-      Identity__PostLogoutRedirectUris__0: https://${PLATFORM_DOMAIN}/auth/callback.html
-      Identity__AllowedOrigins__0: https://${PLATFORM_DOMAIN}
+      # вход и выход возвращаются на страницу игры (её origin), а не на платформу
+      Identity__RedirectUris__0: https://${SNOWCRAFT_DOMAIN}/auth/callback.html
+      Identity__PostLogoutRedirectUris__0: https://${SNOWCRAFT_DOMAIN}/auth/callback.html
+      Identity__AllowedOrigins__0: https://${SNOWCRAFT_DOMAIN}
       Identity__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
       Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
       Identity__SigningKeyPath: /secrets/signing.pem

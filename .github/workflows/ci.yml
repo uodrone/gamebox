@@ -71,7 +71,7 @@ jobs:
           npm run build
 
   compose:
-    name: Docker (compose и образы)
+    name: Docker (compose, образы, Caddy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,3 +83,18 @@ jobs:
         run: |
           docker build -q -f server/src/GameBox.Server/Dockerfile -t gamebox-server .
           docker build -q -f server/src/GameBox.Identity/Dockerfile -t gamebox-identity .
+      - name: Статика платформы и домен игры (Caddy в образе frontend)
+        run: |
+          docker build -q -f frontend/Dockerfile -t gamebox-frontend .
+          docker run -d --name fe -p 8090:8080 -e GAMEBOX_DOMAIN=api.example.test -e SNOWCRAFT_DOMAIN=snowcraft.example.test gamebox-frontend
+          for i in $(seq 1 20); do curl -sf -o /dev/null http://localhost:8090/ && break; sleep 1; done
+          curl -sf http://localhost:8090/config.json | tee /dev/stderr | grep -q '"api":"https://api.example.test","games":{"snowcraft":"https://snowcraft.example.test/"}'
+          curl -sf -H "Host: snowcraft.example.test" http://localhost:8090/ | grep -q "<title>SnowCraft"
+          curl -s -o /dev/null -w "%{http_code} %{redirect_url}" "http://localhost:8090/games/snowcraft/?room=abc" | tee /dev/stderr | grep -q "302 https://snowcraft.example.test/?room=abc"
+          curl -sI -H "Host: snowcraft.example.test" "http://localhost:8090/?site=dev-demo" | grep -qi "frame-ancestors 'self' http://localhost:5080"
+          docker rm -f fe
+      - name: Синтаксис Caddyfile прокси и разработки
+        run: |
+          for f in Caddyfile.vps Caddyfile.dev; do
+            docker run --rm -v "$PWD/deploy/caddy:/c:ro" -e ACME_EMAIL=a@example.test -e PLATFORM_DOMAIN=games.example.test               -e SNOWCRAFT_DOMAIN=snowcraft.example.test -e GAMEBOX_DOMAIN=api.example.test -e IDENTITY_DOMAIN=id.example.test               caddy:2-alpine caddy validate --config /c/$f --adapter caddyfile
+          done

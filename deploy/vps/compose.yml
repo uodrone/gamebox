@@ -12,6 +12,7 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?задайте в .env}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?задайте в .env}
+      SNOWCRAFT_DOMAIN: ${SNOWCRAFT_DOMAIN:?задайте в .env}
       GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
       IDENTITY_DOMAIN: ${IDENTITY_DOMAIN:?задайте в .env}
     volumes:
@@ -26,6 +27,10 @@ services:
       context: ../..
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
+    environment:
+      # для config.json и маршрутизации по домену игры
+      GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
+      SNOWCRAFT_DOMAIN: ${SNOWCRAFT_DOMAIN:?задайте в .env}
     networks: [edge]
 
   rathole-server:

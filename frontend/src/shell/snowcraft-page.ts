@@ -3,6 +3,7 @@
 import { IdentityClient } from '../auth/identity-client';
 import { IdentityError } from '../auth/identity-error';
 import { PlayerSession } from '../auth/player-session';
+import { FrontendConfig } from '../shared/frontend-config';
 import { GameBoxMessages } from '../shared/messages';
 import { GuestSession } from './guest-session';
 import { HostBridge } from './host-bridge';
@@ -77,6 +78,7 @@ export class SnowCraftPage {
   };
 
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
+    // адрес API уточняется из config.json в start(); до этого — meta или свой origin
     const apiBase = document.querySelector<HTMLMetaElement>('meta[name="gamebox-api"]')?.content || window.location.origin;
     this.api = new platform.GameBoxApi({ baseUrl: apiBase });
     const saved = this.session.player;
@@ -124,6 +126,11 @@ export class SnowCraftPage {
       void this.login(this.el.loginNick.value);
     });
     SnowCraftPage.onActivate(this.el.account, () => void this.toggleAccount());
+    // страница игры живёт на своём origin, API — на домене сервера игр (config.json)
+    const config = await FrontendConfig.load(`${window.location.origin}/`);
+    if (!document.querySelector<HTMLMetaElement>('meta[name="gamebox-api"]')?.content) {
+      this.api.baseUrl = config.apiBase(window.location.origin);
+    }
     const methods = await this.api.authMethods();
     this.devAccounts = Boolean(methods.devAccount);
     if (methods.identity) {

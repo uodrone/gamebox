@@ -28,6 +28,7 @@ class FrontendBuild {
     await build({ ...common, entryPoints: ['src/embed/loader.ts'], outfile: `${FrontendBuild.OUT}/embed.js` });
     await build({ ...common, entryPoints: ['src/shell/snowcraft-page.ts'], outfile: `${FrontendBuild.OUT}/assets/snowcraft-page.js` });
     await build({ ...common, entryPoints: ['src/auth/auth-callback.ts'], outfile: `${FrontendBuild.OUT}/assets/auth-callback.js` });
+    await build({ ...common, entryPoints: ['src/shell/catalog-page.ts'], outfile: `${FrontendBuild.OUT}/assets/catalog-page.js` });
     FrontendBuild.copyGame();
     FrontendBuild.report();
   }
