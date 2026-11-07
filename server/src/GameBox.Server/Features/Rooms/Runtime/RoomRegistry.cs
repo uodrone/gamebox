@@ -42,7 +42,6 @@ public sealed class RoomRegistry(
             var code = NewCode();
             var room = new Room(code, module, mode, owner, seed, options.Value, loggers.CreateLogger<Room>(), time, metrics);
             if (!_rooms.TryAdd(code, room)) continue;
-            metrics.TrackRooms(Snapshot);
             room.Finished += (r, _) => metrics.MatchFinished(r.GameId, r.Mode.Id);
             room.Finished += (r, result) => recorder.Enqueue(new MatchRecordDto(
                 Guid.CreateVersion7(),

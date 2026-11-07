@@ -11,7 +11,7 @@ public sealed class GameBoxMetrics
 {
     public const string MeterName = "GameBox.Server";
 
-    private readonly UpDownCounter<long> _connections;
+    private long _connections;
     private readonly Counter<long> _rejected;
     private readonly Counter<long> _dropped;
     private readonly Histogram<double> _rtt;
@@ -24,7 +24,8 @@ public sealed class GameBoxMetrics
     public GameBoxMetrics(IMeterFactory meters)
     {
         var meter = meters.Create(MeterName);
-        _connections = meter.CreateUpDownCounter<long>("gamebox.connections.active", "{connection}", "Открытые игровые WebSocket-соединения");
+        // наблюдаемые значения публикуются сразу с нулём, а не после первого события
+        meter.CreateObservableGauge("gamebox.connections.active", () => Interlocked.Read(ref _connections), "{connection}", "Открытые игровые WebSocket-соединения");
         _rejected = meter.CreateCounter<long>("gamebox.connections.rejected", "{connection}", "Отклонённые подключения к /ws по причинам");
         _dropped = meter.CreateCounter<long>("gamebox.connections.dropped", "{connection}", "Соединения, закрытые сервером из-за ошибки или нарушения лимитов");
         _rtt = meter.CreateHistogram<double>("gamebox.client.rtt", "ms", "Задержка до игрока по heartbeat (сообщает клиент)",
@@ -40,9 +41,9 @@ public sealed class GameBoxMetrics
     /// <summary>Источник комнат для замера; задаёт реестр комнат (метрики создаются раньше него).</summary>
     public void TrackRooms(Func<IReadOnlyCollection<Room>> rooms) => _rooms = rooms;
 
-    public void ConnectionOpened() => _connections.Add(1);
+    public void ConnectionOpened() => Interlocked.Increment(ref _connections);
 
-    public void ConnectionClosed() => _connections.Add(-1);
+    public void ConnectionClosed() => Interlocked.Decrement(ref _connections);
 
     /// <summary>Причины: origin, ticket, room_gone, ip_limit, not_websocket.</summary>
     public void ConnectionRejected(string reason) => _rejected.Add(1, new KeyValuePair<string, object?>("reason", reason));

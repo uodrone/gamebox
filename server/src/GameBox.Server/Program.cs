@@ -9,6 +9,7 @@ using GameBox.Server.Features.Matchmaking;
 using GameBox.Server.Features.Privacy;
 using GameBox.Server.Features.Results;
 using GameBox.Server.Features.Rooms;
+using GameBox.Server.Features.Rooms.Runtime;
 using GameBox.Server.Shared.Errors;
 using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
@@ -88,6 +89,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServe
 var app = builder.Build();
 
 await DatabaseMigrator.MigrateAsync(app.Services, app.Logger);
+// метрики сервера игр публикуются с первой секунды (нулевые значения), а не после первого матча
+app.Services.GetRequiredService<GameBoxMetrics>().TrackRooms(app.Services.GetRequiredService<RoomRegistry>().Snapshot);
 
 app.UseForwardedHeaders();
 app.UseGameBoxObservability();

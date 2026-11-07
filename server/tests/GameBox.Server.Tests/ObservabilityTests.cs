@@ -59,6 +59,16 @@ public sealed class ObservabilityTests(ObservabilityTests.Factory factory) : ICl
     }
 
     [Fact]
+    public async Task Метрики_сервера_игр_видны_сразу_после_старта()
+    {
+        // свежий сервер без единой комнаты и соединения: панели Grafana не должны быть пустыми
+        await using var fresh = new Factory();
+        var metrics = await fresh.CreateClient().GetStringAsync("/metrics");
+        Assert.Contains("gamebox_rooms_active{", metrics);
+        Assert.Contains("gamebox_connections_active{", metrics);
+    }
+
+    [Fact]
     public void Уровень_журнала_запросов_по_статусу()
     {
         var ok = new Microsoft.AspNetCore.Http.DefaultHttpContext();
