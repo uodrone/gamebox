@@ -10,6 +10,8 @@ public sealed class GameBoxDbContext(DbContextOptions<GameBoxDbContext> options)
 {
     public DbSet<Player> Players => Set<Player>();
 
+    public DbSet<ErasedPlayer> ErasedPlayers => Set<ErasedPlayer>();
+
     public DbSet<LeaderboardEntry> LeaderboardEntries => Set<LeaderboardEntry>();
 
     public DbSet<InputLog> InputLogs => Set<InputLog>();

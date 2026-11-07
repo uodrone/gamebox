@@ -6,4 +6,7 @@ namespace GameBox.Server.Features.Results.Services;
 public interface ISoloResultService
 {
     Task<SoloResultDto> SubmitAsync(SoloResultRequest request, CancellationToken ct);
+
+    /// <summary>Удалить логи соло-прогонов игрока (без сохранения). Возвращает их число.</summary>
+    Task<int> ErasePlayerLogsAsync(string playerId, CancellationToken ct);
 }

@@ -2,6 +2,7 @@ using GameBox.Identity.Features.Accounts;
 using GameBox.Observability;
 using GameBox.Identity.Features.Clients.Services;
 using GameBox.Identity.Features.Email;
+using GameBox.Identity.Features.Erasure;
 using GameBox.Identity.Features.Tokens;
 using GameBox.Identity.Shared.Options;
 using GameBox.Identity.Shared.Persistence;
@@ -37,7 +38,8 @@ builder.Services
     .AddIdentityPersistence(builder.Configuration)
     .AddAccountsFeature(builder.Configuration)
     .AddEmailFeature(builder.Configuration)
-    .AddTokensFeature(builder.Configuration, builder.Environment);
+    .AddTokensFeature(builder.Configuration, builder.Environment)
+    .AddErasureFeature(builder.Configuration);
 
 // проверку полей делает FluentValidation: без неявного [Required] (английские сообщения) и по одной ошибке на поле
 builder.Services.AddRazorPages().AddMvcOptions(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);

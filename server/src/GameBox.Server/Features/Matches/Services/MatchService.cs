@@ -12,7 +12,13 @@ public sealed class MatchService(IMatchRepository matches, ILeaderboardService l
     public async Task RecordAsync(MatchRecordDto record, CancellationToken ct)
     {
         if (await matches.ExistsAsync(record.Id, ct)) return;
-        matches.Add(MatchMapper.ToEntity(record));
+        var entity = MatchMapper.ToEntity(record);
+        // матч мог закончиться уже после удаления аккаунта (токен ещё жил): такой игрок сразу обезличен
+        foreach (var participant in entity.Players.Where(p => !p.IsGuest))
+        {
+            if (await leaderboards.IsErasedAsync(participant.PlayerId, ct)) participant.Anonymize();
+        }
+        matches.Add(entity);
         // PvP-таблица: число побед; матчи с гостями и ничьи на таблицу не влияют
         if (record.Ranked && record.WinnerSeat is { } seat && record.Players.FirstOrDefault(p => p.Seat == seat) is { } winner)
         {
@@ -20,5 +26,12 @@ public sealed class MatchService(IMatchRepository matches, ILeaderboardService l
                 record.FinishedAt, record.Id, ct);
         }
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task<int> AnonymizePlayerAsync(string playerId, CancellationToken ct)
+    {
+        var seats = await matches.GetSeatsOfPlayerForUpdateAsync(playerId, ct);
+        foreach (var seat in seats) seat.Anonymize();
+        return seats.Count;
     }
 }

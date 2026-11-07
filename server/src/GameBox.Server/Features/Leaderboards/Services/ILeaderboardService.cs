@@ -18,6 +18,12 @@ public interface ILeaderboardService
     /// <summary>Засчитать победу в матче аккаунтов (без сохранения).</summary>
     Task ApplyWinAsync(string game, string mode, PlayerIdentity winner, DateTimeOffset at, Guid matchId, CancellationToken ct);
 
+    /// <summary>Аккаунт удалён: его результаты больше не принимаются.</summary>
+    Task<bool> IsErasedAsync(string playerId, CancellationToken ct);
+
+    /// <summary>Удалить записи игрока во всех таблицах и кеш ника, поставить отметку об удалении (без сохранения). Возвращает число удалённых записей.</summary>
+    Task<int> ErasePlayerAsync(string playerId, DateTimeOffset at, CancellationToken ct);
+
     /// <summary>Место игрока в таблице или null.</summary>
     Task<int?> GetRankAsync(string game, string mode, string playerId, CancellationToken ct);
 }

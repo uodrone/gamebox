@@ -6,6 +6,7 @@ using GameBox.Server.Features.Gateway;
 using GameBox.Server.Features.Leaderboards;
 using GameBox.Server.Features.Matches;
 using GameBox.Server.Features.Matchmaking;
+using GameBox.Server.Features.Privacy;
 using GameBox.Server.Features.Results;
 using GameBox.Server.Features.Rooms;
 using GameBox.Server.Shared.Errors;
@@ -52,7 +53,8 @@ builder.Services
     .AddGatewayFeature()
     .AddLeaderboardsFeature()
     .AddResultsFeature()
-    .AddMatchesFeature();
+    .AddMatchesFeature()
+    .AddPrivacyFeature();
 
 // Веб: контроллеры, проверка входных DTO, единый формат ошибок
 builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())

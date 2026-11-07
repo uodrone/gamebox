@@ -6,6 +6,7 @@ using GameBox.Server.Features.Results.Entities;
 using GameBox.Server.Features.Results.Repositories;
 using GameBox.Server.Shared.Persistence;
 using GameBox.Server.Shared.Security;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameBox.Server.Tests;
@@ -44,6 +45,34 @@ public abstract class LeaderboardContractTests
 
     private Task RecordAsync(MatchRecordDto match) =>
         Harness.RunAsync(sp => sp.GetRequiredService<IMatchService>().RecordAsync(match, default));
+
+    [SkippableFact]
+    public async Task Удаление_аккаунта_стирает_записи_логи_и_обезличивает_матчи()
+    {
+        // связанные таблицы: запись → лог (FK log_id), запись → матч (FK match_id), места в матчах
+        await SaveSoloAsync("erase", 1_000_500, 0);
+        var match = Match(winner: 0, a: "erase", b: "rival");
+        await RecordAsync(match);
+        Assert.Contains((await ReadAsync("duel", null)).Top, r => r.Nick == "Ник-erase");
+
+        var erased = await Harness.RunAsync(sp => sp.GetRequiredService<Features.Privacy.Services.IPlayerErasureService>().EraseAsync(Account("erase").PlayerId, default));
+        Assert.Equal(2, erased.LeaderboardEntries);
+        Assert.Equal(1, erased.InputLogs);
+        Assert.Equal(1, erased.MatchSeats);
+
+        Assert.DoesNotContain((await ReadAsync("solo", null)).Top, r => r.Nick == "Ник-erase");
+        Assert.DoesNotContain((await ReadAsync("duel", null)).Top, r => r.Nick == "Ник-erase");
+        var seats = await Harness.RunAsync(sp => sp.GetRequiredService<GameBoxDbContext>().MatchPlayers
+            .Where(p => p.MatchId == match.Id).OrderBy(p => p.Seat).Select(p => p.PlayerId + "|" + p.Nick).ToListAsync());
+        Assert.Equal([$"{Features.Matches.Entities.MatchPlayer.ErasedId}|{Features.Matches.Entities.MatchPlayer.ErasedNick}", $"{Account("rival").PlayerId}|Ник-rival"], seats);
+
+        // после удаления новые победы и рекорды этого игрока не записываются, повторное стирание ничего не ломает
+        Assert.False((await SaveSoloAsync("erase", 2_000_000, 5)).Improved);
+        await RecordAsync(Match(winner: 0, a: "erase", b: "rival"));
+        Assert.DoesNotContain((await ReadAsync("duel", null)).Top, r => r.Nick == "Ник-erase");
+        var again = await Harness.RunAsync(sp => sp.GetRequiredService<Features.Privacy.Services.IPlayerErasureService>().EraseAsync(Account("erase").PlayerId, default));
+        Assert.Equal(0, again.LeaderboardEntries);
+    }
 
     [SkippableFact]
     public async Task Лучший_результат_сохраняется_а_худший_нет()

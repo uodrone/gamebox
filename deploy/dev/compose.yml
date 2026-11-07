@@ -42,6 +42,7 @@ services:
       Identity__RedirectUris__0: http://localhost:8081/auth/callback.html
       Identity__PostLogoutRedirectUris__0: http://localhost:8081/auth/callback.html
       Identity__AllowedOrigins__0: http://localhost:8081
+      Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
       ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=dev-identity
       Email__Mode: Smtp
       Email__Host: mailpit

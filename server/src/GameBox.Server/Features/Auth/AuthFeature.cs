@@ -18,7 +18,7 @@ public static class AuthFeature
         services.AddSingleton<IValidator<GuestLoginRequest>, GuestLoginRequestValidator>();
         services.AddSingleton<IValidator<DevLoginRequest>, DevLoginRequestValidator>();
         services.AddPlayerAuthentication(configuration);
-        services.AddAuthorization();
+        services.AddAuthorization(o => o.AddServicePolicies(!string.IsNullOrEmpty(configuration["GameBox:IdentityAuthority"])));
         return services;
     }
 }

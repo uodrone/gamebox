@@ -44,6 +44,7 @@ public sealed class LeaderboardService(
 
     public async Task<SoloScoreOutcome> ApplySoloScoreAsync(string game, PlayerIdentity player, long score, DateTimeOffset at, Guid logId, CancellationToken ct)
     {
+        if (await players.IsErasedAsync(player.PlayerId, ct)) return new SoloScoreOutcome(Improved: false, Best: 0);
         await TouchPlayerAsync(player, ct);
         var entry = await entries.GetForUpdateAsync(game, SoloMode, Season, player.PlayerId, ct);
         if (entry is null)
@@ -57,10 +58,22 @@ public sealed class LeaderboardService(
 
     public async Task ApplyWinAsync(string game, string mode, PlayerIdentity winner, DateTimeOffset at, Guid matchId, CancellationToken ct)
     {
+        if (await players.IsErasedAsync(winner.PlayerId, ct)) return;
         await TouchPlayerAsync(winner, ct);
         var entry = await entries.GetForUpdateAsync(game, mode, Season, winner.PlayerId, ct);
         if (entry is null) entries.Add(LeaderboardEntry.FirstWin(game, mode, Season, winner.PlayerId, at, matchId));
         else entry.AddWin(at, matchId);
+    }
+
+    public Task<bool> IsErasedAsync(string playerId, CancellationToken ct) => players.IsErasedAsync(playerId, ct);
+
+    public async Task<int> ErasePlayerAsync(string playerId, DateTimeOffset at, CancellationToken ct)
+    {
+        var rows = await entries.GetAllOfPlayerForUpdateAsync(playerId, ct);
+        foreach (var row in rows) entries.Remove(row);
+        if (await players.GetForUpdateAsync(playerId, ct) is { } player) players.Remove(player);
+        if (!await players.IsErasedAsync(playerId, ct)) players.AddErased(new ErasedPlayer(playerId, at));
+        return rows.Count;
     }
 
     public async Task<int?> GetRankAsync(string game, string mode, string playerId, CancellationToken ct) =>

@@ -53,6 +53,7 @@ services:
       Identity__PostLogoutRedirectUris__0: https://${PLATFORM_DOMAIN}/auth/callback.html
       Identity__AllowedOrigins__0: https://${PLATFORM_DOMAIN}
       Identity__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
+      Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
       Identity__SigningKeyPath: /secrets/signing.pem
       Identity__EncryptionKeyPath: /secrets/encryption.pem
       ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=${IDENTITY_DB_PASSWORD}

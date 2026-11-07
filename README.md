@@ -39,6 +39,8 @@ cd server/src/GameBox.Identity && dotnet run      # http://localhost:5090
 
 В Development GameBox сам находит Identity (`GameBox:IdentityAuthority` в `appsettings.Development.json`): на странице игры появляется «Войти» — окно со страницами входа, регистрации и сброса пароля. После входа рядом появляется ссылка «Аккаунт» — страница Identity (`/`), где можно сменить ник и пароль (или задать первый пароль аккаунту, созданному через Google), привязать и отвязать Google (последний способ входа отвязать нельзя), выйти и удалить аккаунт. После смены пароля сессии на других устройствах завершаются, на почту приходит уведомление; новый ник попадает в токены игры при ближайшем обновлении (до 15 минут). Без строки подключения `Identity` база в памяти; письма (подтверждение адреса, сброс пароля) пишутся файлами `.eml` в `server/src/GameBox.Identity/mail/` (в git не попадают), в Docker — в Mailpit (http://localhost:8025). Ключи подписи в разработке временные; в продакшене — PEM-файлы `signing.pem` и `encryption.pem`. Вход через Google появляется, когда заданы `Authentication:Google:ClientId` и `ClientSecret`.
 
+**Удаление аккаунта** (страница «Аккаунт» → «Удалить аккаунт»): в одной транзакции с удалением пользователя Identity записывает задание в свою таблицу `pending_erasures` (outbox), фоновый процесс доставляет его в GameBox (`DELETE /api/v1/players/{id}`, адрес — `Identity:GameBoxInternalUrl`) с повторами 10 с → 20 с → … → раз в час, пока сервер игр не подтвердит. Вызов подписан сервисным токеном Identity (RS256, `sub=service:identity`, `player_type=service`); игроком такой токен быть не может. GameBox удаляет записи таблиц лидеров, логи соло-прогонов и кеш ника, в истории матчей обезличивает игрока (соперник сохраняет свой результат) и ставит отметку `erased_players`, чтобы ещё живой 15-минутный токен не вернул данные.
+
 «Выйти» в игре отзывает refresh-токен вкладки (`connect/revoke`) и завершает вход на Identity во всплывающем окне (`connect/endsession` с возвратом на `auth/callback.html`), так что следующий «Войти» снова спросит пароль; если браузер заблокировал окно, игра всё равно переходит в гостя и подсказывает выйти на странице «Аккаунт».
 
 Как это работает: гость получает токен сразу (`grant_type=urn:gamebox:grant-type:guest`), вход аккаунтом — Authorization Code + PKCE во всплывающем окне, результат возвращается странице `auth/callback.html` через `postMessage`. Access-токен JWT RS256 на 15 минут с claims `sub`, `name`, `player_type` и аудиторией `gamebox`; GameBox проверяет его локально по JWKS. Собственные HS256-токены GameBox остаются для билетов комнат и для работы без Identity.
@@ -70,6 +72,7 @@ dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username
 | `POST /api/v1/quick-matches` / `DELETE /api/v1/quick-matches/current` | быстрая игра / выйти из очереди |
 | `POST /api/v1/solo-results` | соло-прогон на проверку и в таблицу |
 | `GET /api/v1/leaderboards/{game}/{mode}?limit=10` | топ N и позиция текущего игрока |
+| `DELETE /api/v1/players/{id}` | стереть данные игрока после удаления аккаунта (только сервисный токен Identity) |
 | `GET /health` | проверка живости (с БД) |
 | `/ws?ticket=…&v=2` | игровой трафик (WebSocket, MessagePack — [docs/PROTOCOL.md](docs/PROTOCOL.md)) |
 
@@ -107,7 +110,7 @@ cd server && dotnet test GameBox.slnx          # C#-симуляция, пров
 # без того и другого они пропускаются
 cd frontend && npm run typecheck               # строгий TypeScript
 node tools/smoke/duel-smoke.mjs                # дуэль на запущенном сервере
-node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход по коду с PKCE → токен в GameBox → сброс пароля → страница аккаунта
+node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход с PKCE → токен в GameBox → сброс пароля → аккаунт → выход → удаление аккаунта и данных в GameBox
 ```
 
 Изменили кодирование протокола — перезапишите `shared/test-vectors/protocol` (см. [docs/PROTOCOL.md](docs/PROTOCOL.md)). Изменили симуляцию — перегенерируйте векторы (`npm run vectors` в `games/snowcraft/client`) и убедитесь, что C#-порт их проходит.

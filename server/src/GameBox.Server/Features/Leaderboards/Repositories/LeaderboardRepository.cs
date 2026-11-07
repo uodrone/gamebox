@@ -19,6 +19,11 @@ public sealed class LeaderboardRepository(GameBoxDbContext db) : ILeaderboardRep
 
     public void Add(LeaderboardEntry entry) => db.LeaderboardEntries.Add(entry);
 
+    public async Task<IReadOnlyList<LeaderboardEntry>> GetAllOfPlayerForUpdateAsync(string playerId, CancellationToken ct) =>
+        await db.LeaderboardEntries.Where(e => e.PlayerId == playerId).ToListAsync(ct);
+
+    public void Remove(LeaderboardEntry entry) => db.LeaderboardEntries.Remove(entry);
+
     public async Task<IReadOnlyList<LeaderboardRowProjection>> GetTopAsync(LeaderboardFilter filter, CancellationToken ct)
     {
         var top = await Scope(filter)

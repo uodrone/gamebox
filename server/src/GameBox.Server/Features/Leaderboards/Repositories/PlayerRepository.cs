@@ -11,4 +11,12 @@ public sealed class PlayerRepository(GameBoxDbContext db) : IPlayerRepository
         ?? await db.Players.FirstOrDefaultAsync(p => p.PlayerId == playerId, ct);
 
     public void Add(Player player) => db.Players.Add(player);
+
+    public void Remove(Player player) => db.Players.Remove(player);
+
+    public async Task<bool> IsErasedAsync(string playerId, CancellationToken ct) =>
+        db.ErasedPlayers.Local.Any(p => p.PlayerId == playerId)
+        || await db.ErasedPlayers.AsNoTracking().AnyAsync(p => p.PlayerId == playerId, ct);
+
+    public void AddErased(ErasedPlayer erased) => db.ErasedPlayers.Add(erased);
 }

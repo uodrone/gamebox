@@ -22,6 +22,23 @@ namespace GameBox.Server.Shared.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GameBox.Server.Features.Leaderboards.Entities.ErasedPlayer", b =>
+                {
+                    b.Property<string>("PlayerId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("player_id");
+
+                    b.Property<DateTimeOffset>("ErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_at");
+
+                    b.HasKey("PlayerId")
+                        .HasName("pk_erased_players");
+
+                    b.ToTable("erased_players", (string)null);
+                });
+
             modelBuilder.Entity("GameBox.Server.Features.Leaderboards.Entities.LeaderboardEntry", b =>
                 {
                     b.Property<string>("Game")

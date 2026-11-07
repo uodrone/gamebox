@@ -144,7 +144,42 @@ class IdentitySmoke {
 
     await IdentitySmoke.accountPage(acc, identity, mail, email, newPassword, accTokens);
     await IdentitySmoke.logout(acc, identity);
+    await IdentitySmoke.deletion(new Browser(identity), identity, gamebox, email, 'Frost!Bite2028');
     console.log('OK');
+  }
+
+  /**
+   * Удаление аккаунта: рекорд аккаунта есть в таблице GameBox → удаление на странице Identity →
+   * фоновая доставка (outbox) стирает данные в GameBox. Identity должен знать адрес GameBox (Identity:GameBoxInternalUrl).
+   */
+  static async deletion(b, identity, gamebox, email, password) {
+    const tokens = await IdentitySmoke.authorize(b, identity, email, password);
+    const vectors = JSON.parse(readFileSync(new URL('../../shared/test-vectors/snowcraft/vectors.json', import.meta.url), 'utf8'));
+    const run = vectors.vectors.find((v) => v.name === 'solo-finished-lost');
+    const submit = await fetch(`${gamebox}/api/v1/solo-results`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.access_token}` },
+      body: JSON.stringify({ game: 'snowcraft', seed: run.seed, endTick: run.endTick, log: run.log, score: run.final.score, version: 2 }),
+    });
+    IdentitySmoke.check((await submit.json()).stored === true, 'рекорд аккаунта записан в таблицу GameBox');
+    const nick = JSON.parse(Buffer.from(tokens.access_token.split('.')[1], 'base64url')).name;
+    const onBoard = async () => (await (await fetch(`${gamebox}/api/v1/leaderboards/snowcraft/solo?limit=100`)).json()).top.some((r) => r.nick === nick);
+    IdentitySmoke.check(await onBoard(), `«${nick}» в таблице лидеров`);
+
+    const deleted = await b.submit('/Account/Delete', { 'Input.Confirmation': password });
+    IdentitySmoke.check(deleted.status === 302 && deleted.headers.get('location').includes('account-deleted'), 'аккаунт удалён на странице Identity');
+    let gone = false;
+    for (let i = 0; i < 40 && !gone; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      gone = !(await onBoard());
+    }
+    IdentitySmoke.check(gone, 'данные игрока стёрты в GameBox (доставка из outbox)');
+    const late = await fetch(`${gamebox}/api/v1/solo-results`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.access_token}` },
+      body: JSON.stringify({ game: 'snowcraft', seed: run.seed, endTick: run.endTick, log: run.log, score: run.final.score, version: 2 }),
+    });
+    IdentitySmoke.check((await late.json()).reason === 'account_deleted', 'ещё живой токен удалённого аккаунта не возвращает данные');
   }
 
   /** «Выйти» в игре: отзыв refresh-токена и завершение входа на Identity через endsession. */

@@ -108,6 +108,64 @@ public sealed class IdentityTokenTests(IdentityTokenTests.Factory factory) : ICl
         Assert.Equal(HttpStatusCode.Created, (await CreateRoomAsync(guest.GetProperty("token").GetString()!)).StatusCode);
     }
 
+    private string ServiceToken(SecurityKey? key = null) => Token("service", key: key, sub: "service:identity", name: "Identity");
+
+    private async Task<HttpResponseMessage> EraseAsync(string playerId, string token)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/players/{playerId}");
+        req.Headers.Authorization = new("Bearer", token);
+        return await factory.CreateClient().SendAsync(req);
+    }
+
+    private async Task<JsonElement> SubmitSoloAsync(string token)
+    {
+        var v = VectorFile.All.Single(x => x.Name == "solo-finished-lost");
+        var body = new { game = "snowcraft", seed = v.Seed, endTick = v.EndTick, log = v.Log.Select(r => r.ToArray()).ToArray(), score = v.Final.Score, version = SnowCraftModule.SimVersion };
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/solo-results") { Content = JsonContent.Create(body) };
+        req.Headers.Authorization = new("Bearer", token);
+        return await (await factory.CreateClient().SendAsync(req)).Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private async Task<bool> OnSoloBoardAsync(string nick)
+    {
+        var board = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/leaderboards/snowcraft/solo?limit=100");
+        return board.GetProperty("top").EnumerateArray().Any(r => r.GetProperty("nick").GetString() == nick);
+    }
+
+    [Fact]
+    public async Task Удаление_аккаунта_стирает_данные_и_не_даёт_вернуть_их_живым_токеном()
+    {
+        var id = $"acc-{Guid.NewGuid():N}";
+        var nick = $"Стираемый{Random.Shared.Next(1000)}";
+        var player = Token("account", sub: id, name: nick);
+        Assert.True((await SubmitSoloAsync(player)).GetProperty("stored").GetBoolean());
+        Assert.True(await OnSoloBoardAsync(nick));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await EraseAsync(id, ServiceToken())).StatusCode);
+        Assert.False(await OnSoloBoardAsync(nick));
+
+        // токен игрока ещё действует (до 15 минут), но результаты удалённого аккаунта не сохраняются
+        var after = await SubmitSoloAsync(player);
+        Assert.False(after.GetProperty("stored").GetBoolean());
+        Assert.Equal("account_deleted", after.GetProperty("reason").GetString());
+        Assert.False(await OnSoloBoardAsync(nick));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await EraseAsync(id, ServiceToken())).StatusCode); // повтор безопасен
+    }
+
+    [Fact]
+    public async Task Стирать_данные_может_только_Identity_и_сервисный_токен_не_игрок()
+    {
+        var id = $"acc-{Guid.NewGuid():N}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await EraseAsync(id, Token("account", sub: id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await EraseAsync(id, ServiceToken(new RsaSecurityKey(RSA.Create(2048))))).StatusCode);
+        var http = factory.CreateClient();
+        var guest = await (await http.PostAsJsonAsync("/api/v1/guest-sessions", new { nick = (string?)null })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await EraseAsync(id, guest.GetProperty("token").GetString()!)).StatusCode);
+        // сервисный токен не открывает игровые эндпоинты
+        Assert.Equal(HttpStatusCode.Forbidden, (await CreateRoomAsync(ServiceToken())).StatusCode);
+    }
+
     [Fact]
     public async Task Способы_входа_сообщают_адрес_Identity()
     {

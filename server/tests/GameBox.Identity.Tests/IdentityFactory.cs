@@ -1,4 +1,5 @@
 using GameBox.Identity.Features.Email.Services;
+using GameBox.Identity.Features.Erasure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -11,6 +12,8 @@ public sealed class IdentityFactory : WebApplicationFactory<Program>
 {
     public CapturingMailSender Mail { get; } = new();
 
+    public FakeGameBoxClient GameBox { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -19,6 +22,10 @@ public sealed class IdentityFactory : WebApplicationFactory<Program>
         builder.UseSetting("Identity:PostLogoutRedirectUris:0", "http://localhost:5080/auth/callback.html");
         builder.UseSetting("Identity:AllowedOrigins:0", "http://localhost:5080");
         builder.UseSetting("ConnectionStrings:Identity", "");
-        builder.ConfigureTestServices(s => s.AddSingleton<IMailSender>(Mail));
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IMailSender>(Mail);
+            s.AddSingleton<IGameBoxClient>(GameBox);
+        });
     }
 }

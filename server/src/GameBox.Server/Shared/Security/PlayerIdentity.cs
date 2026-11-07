@@ -30,6 +30,7 @@ public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
         var nick = principal.FindFirstValue(NickClaim);
         if (string.IsNullOrEmpty(sub) || string.IsNullOrEmpty(nick)) return null;
         var type = principal.FindFirstValue(PlayerTypeClaim) ?? principal.FindFirstValue(TypeClaim);
+        if (type == ServicePolicies.ServiceType) return null; // сервисный токен не игрок
         return new PlayerIdentity(sub, nick, type != AccountType);
     }
 

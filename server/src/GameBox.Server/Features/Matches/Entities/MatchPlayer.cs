@@ -24,4 +24,14 @@ public sealed class MatchPlayer
     public string Nick { get; private set; } = "";
 
     public bool IsGuest { get; private set; }
+
+    public const string ErasedId = "erased";
+    public const string ErasedNick = "Удалённый игрок";
+
+    /// <summary>Аккаунт игрока удалён: в истории матча остаются только место и итог.</summary>
+    public void Anonymize()
+    {
+        PlayerId = ErasedId;
+        Nick = ErasedNick;
+    }
 }

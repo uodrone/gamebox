@@ -11,6 +11,11 @@ public interface ILeaderboardRepository
 
     void Add(LeaderboardEntry entry);
 
+    /// <summary>Все отслеживаемые записи игрока во всех таблицах и сезонах (для удаления аккаунта).</summary>
+    Task<IReadOnlyList<LeaderboardEntry>> GetAllOfPlayerForUpdateAsync(string playerId, CancellationToken ct);
+
+    void Remove(LeaderboardEntry entry);
+
     /// <summary>Первые filter.Limit строк в порядке таблицы.</summary>
     Task<IReadOnlyList<LeaderboardRowProjection>> GetTopAsync(LeaderboardFilter filter, CancellationToken ct);
 

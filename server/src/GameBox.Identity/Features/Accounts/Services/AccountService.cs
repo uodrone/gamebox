@@ -3,6 +3,7 @@ using System.Text;
 using GameBox.Identity.Features.Accounts.Dtos;
 using GameBox.Identity.Features.Accounts.Entities;
 using GameBox.Identity.Features.Email.Services;
+using GameBox.Identity.Features.Erasure.Services;
 using GameBox.Identity.Features.Tokens.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -16,6 +17,7 @@ public sealed class AccountService(
     AccountMailComposer letters,
     NickPolicy nicks,
     ISessionRevoker sessions,
+    IErasureQueue erasures,
     TimeProvider time,
     ILogger<AccountService> logger) : IAccountService
 {
@@ -145,6 +147,8 @@ public sealed class AccountService(
             : string.Equals(request.Confirmation.Trim(), user.Email, StringComparison.OrdinalIgnoreCase);
         if (!confirmed) return AccountResult.Fail(nameof(DeleteAccountRequest.Confirmation), "Подтверждение не совпало");
         await sessions.RevokeAllAsync(user.Id, ct);
+        // задание на удаление данных в GameBox сохраняется тем же SaveChanges, что и удаление пользователя
+        erasures.Enqueue(user.Id);
         var deleted = await users.DeleteAsync(user);
         if (!deleted.Succeeded) return AccountResult.Fail(deleted.Errors.Select(MapError));
         await signIn.SignOutAsync();

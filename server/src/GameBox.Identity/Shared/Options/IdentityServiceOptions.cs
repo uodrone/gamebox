@@ -37,6 +37,12 @@ public sealed class IdentityServiceOptions
     /// <summary>Папка ключей Data Protection (cookie входа, коды из писем). Пусто — ключи в профиле пользователя.</summary>
     public string? DataProtectionPath { get; set; }
 
+    /// <summary>Внутренний адрес GameBoxServer для служебных вызовов (удаление данных игрока), например http://gamebox:8080/. Пусто — задания копятся.</summary>
+    public string? GameBoxInternalUrl { get; set; }
+
+    /// <summary>Как часто проверять недоставленные задания на удаление данных, секунд.</summary>
+    public int ErasureIntervalSeconds { get; set; } = 15;
+
     /// <summary>Адрес политики обработки персональных данных (ссылка на странице регистрации).</summary>
     public string PrivacyPolicyUrl { get; set; } = "/Privacy";
 }

@@ -50,6 +50,7 @@ public sealed class SoloResultService(
 
         if (!verdict.Accepted) return new SoloResultDto(false, false, false, verdict.Score, verdict.Round, null, null, verdict.Reason);
         if (player.IsGuest) return new SoloResultDto(true, false, false, verdict.Score, verdict.Round, null, null, "guest_not_stored");
+        if (await leaderboards.IsErasedAsync(player.PlayerId, ct)) return new SoloResultDto(true, false, false, verdict.Score, verdict.Round, null, null, "account_deleted");
 
         var now = time.GetUtcNow();
         var log = InputLogMapper.ToEntity(request, player.PlayerId, Guid.CreateVersion7(), now);
@@ -58,5 +59,12 @@ public sealed class SoloResultService(
         await unitOfWork.SaveChangesAsync(ct);
         var rank = await leaderboards.GetRankAsync(request.Game, LeaderboardService.SoloMode, player.PlayerId, ct);
         return new SoloResultDto(true, true, outcome.Improved, verdict.Score, verdict.Round, outcome.Best, rank, null);
+    }
+
+    public async Task<int> ErasePlayerLogsAsync(string playerId, CancellationToken ct)
+    {
+        var all = await logs.GetOfPlayerForUpdateAsync(playerId, ct);
+        foreach (var log in all) logs.Remove(log);
+        return all.Count;
     }
 }
