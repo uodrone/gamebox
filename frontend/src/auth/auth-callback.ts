@@ -1,4 +1,4 @@
-// Страница-обработчик входа (auth/callback.html): передаёт код авторизации окну игры и закрывается.
+// Страница-обработчик входа и выхода (auth/callback.html): передаёт код авторизации (или подтверждение выхода) окну игры и закрывается.
 // Код уходит только окну с тем же origin; обмен кода на токены делает окно игры (у него verifier PKCE).
 import type { AuthCallbackMessage } from './auth-messages';
 
@@ -19,7 +19,7 @@ class AuthCallback {
       return;
     }
     const text = document.getElementById('auth-text');
-    if (text) text.textContent = 'Вход выполнен. Вернитесь в окно игры.';
+    if (text) text.textContent = message.code ? 'Вход выполнен. Вернитесь в окно игры.' : 'Вы вышли из аккаунта. Вернитесь в окно игры.';
   }
 }
 

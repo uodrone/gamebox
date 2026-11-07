@@ -30,6 +30,7 @@ public sealed class ClientRegistrar(
                 Permissions.Endpoints.Authorization,
                 Permissions.Endpoints.Token,
                 Permissions.Endpoints.EndSession,
+                Permissions.Endpoints.Revocation,
                 Permissions.GrantTypes.AuthorizationCode,
                 Permissions.GrantTypes.RefreshToken,
                 Permissions.Prefixes.GrantType + PlayerClaims.GuestGrantType,

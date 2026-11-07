@@ -143,7 +143,25 @@ class IdentitySmoke {
     IdentitySmoke.check(true, 'вход с новым паролем');
 
     await IdentitySmoke.accountPage(acc, identity, mail, email, newPassword, accTokens);
+    await IdentitySmoke.logout(acc, identity);
     console.log('OK');
+  }
+
+  /** «Выйти» в игре: отзыв refresh-токена и завершение входа на Identity через endsession. */
+  static async logout(b, identity) {
+    const fresh = await (await IdentitySmoke.token(identity, { grant_type: 'urn:gamebox:grant-type:guest', client_id: 'gamebox-web', scope: 'gamebox offline_access' })).json();
+    const revoke = await fetch(`${identity}/connect/revoke`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: 'gamebox-web', token: fresh.refresh_token, token_type_hint: 'refresh_token' }),
+    });
+    const reuse = await IdentitySmoke.token(identity, { grant_type: 'refresh_token', client_id: 'gamebox-web', refresh_token: fresh.refresh_token });
+    IdentitySmoke.check(revoke.ok && !reuse.ok, 'отозванный refresh-токен не работает');
+
+    const callback = 'http://localhost:5080/auth/callback.html';
+    const end = await b.get(`/connect/endsession?${new URLSearchParams({ client_id: 'gamebox-web', post_logout_redirect_uri: callback, state: 'bye' })}`);
+    const location = end.headers.get('location') ?? '';
+    IdentitySmoke.check(end.status === 302 && location.startsWith(callback) && location.includes('state=bye'), 'выход возвращает на страницу игры со state');
+    IdentitySmoke.check(!(await (await b.get('/')).text()).includes('Способы входа'), 'после выхода вход на Identity завершён');
   }
 
   /** Страница аккаунта: ник, смена пароля; браузер уже вошёл (cookie Identity). */

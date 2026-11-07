@@ -40,7 +40,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development # временные ключи подписи, HTTP без TLS
       Identity__Issuer: http://localhost:8082/
       Identity__RedirectUris__0: http://localhost:8081/auth/callback.html
-      Identity__PostLogoutRedirectUris__0: http://localhost:8081/
+      Identity__PostLogoutRedirectUris__0: http://localhost:8081/auth/callback.html
       Identity__AllowedOrigins__0: http://localhost:8081
       ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=dev-identity
       Email__Mode: Smtp

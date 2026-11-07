@@ -24,7 +24,9 @@ public static class TokensFeature
             {
                 server.SetAuthorizationEndpointUris("connect/authorize")
                     .SetTokenEndpointUris("connect/token")
-                    .SetEndSessionEndpointUris("connect/endsession");
+                    .SetEndSessionEndpointUris("connect/endsession")
+                    // выход из игры отзывает refresh-токен этой вкладки (RFC 7009)
+                    .SetRevocationEndpointUris("connect/revoke");
                 server.AllowAuthorizationCodeFlow().RequireProofKeyForCodeExchange()
                     .AllowRefreshTokenFlow()
                     .AllowCustomFlow(PlayerClaims.GuestGrantType);

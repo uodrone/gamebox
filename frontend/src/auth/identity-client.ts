@@ -1,6 +1,6 @@
 // Клиент Identity Server (OpenIddict): гостевой токен, вход аккаунтом во всплывающем окне (Authorization Code + PKCE),
 // обновление токена. Вход во всплывающем окне, чтобы страница с игрой не перезагружалась (ТЗ 3.4).
-import { AuthMessages } from './auth-messages';
+import { AuthMessages, type AuthCallbackMessage } from './auth-messages';
 import { IdentityError } from './identity-error';
 import { Pkce } from './pkce';
 import { TokenSet, type PlayerTokens, type TokenResponse } from './token-set';
@@ -32,8 +32,7 @@ export class IdentityClient {
    * обмен кода на токены с проверкой PKCE и state. Окно открывается синхронно в обработчике щелчка.
    */
   async loginWithPopup(): Promise<PlayerTokens> {
-    const popup = window.open('about:blank', 'gamebox-login', 'width=480,height=720,menubar=no,toolbar=no');
-    if (!popup) throw new IdentityError('popup_blocked', 'Браузер заблокировал окно входа. Разрешите всплывающие окна для этого сайта.');
+    const popup = IdentityClient.openPopup();
     const verifier = Pkce.random();
     const state = Pkce.random(16);
     const url = new URL('connect/authorize', this.authority);
@@ -47,7 +46,9 @@ export class IdentityClient {
       code_challenge_method: 'S256',
     }).toString();
     popup.location.href = url.toString();
-    const code = await IdentityClient.waitForCode(popup, state);
+    const result = await IdentityClient.waitForCallback(popup, state);
+    if (result.error || !result.code) throw new IdentityError(result.error ?? 'no_code', 'Вход не выполнен');
+    const code = result.code;
     return this.token(new URLSearchParams({
       grant_type: 'authorization_code',
       client_id: this.clientId,
@@ -57,7 +58,40 @@ export class IdentityClient {
     }));
   }
 
-  private static waitForCode(popup: Window, state: string): Promise<string> {
+  /**
+   * Выход: окно Identity завершает вход на сервере (cookie) и возвращается на auth/callback.html.
+   * Без этого следующий «Войти» пустил бы без пароля. Окно открывается синхронно в обработчике щелчка.
+   */
+  async logoutWithPopup(): Promise<void> {
+    const popup = IdentityClient.openPopup();
+    const state = Pkce.random(16);
+    const url = new URL('connect/endsession', this.authority);
+    url.search = new URLSearchParams({ client_id: this.clientId, post_logout_redirect_uri: this.redirectUri, state }).toString();
+    popup.location.href = url.toString();
+    const result = await IdentityClient.waitForCallback(popup, state);
+    if (result.error) throw new IdentityError(result.error, 'Выход на сервере входа не выполнен');
+  }
+
+  /** Отзыв refresh-токена (RFC 7009): после выхода им уже нельзя получить новый токен аккаунта. Ошибки не мешают выходу. */
+  async revoke(refreshToken: string): Promise<void> {
+    try {
+      await fetch(new URL('connect/revoke', this.authority), {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: this.clientId, token: refreshToken, token_type_hint: 'refresh_token' }),
+      });
+    } catch {
+      // сервер входа недоступен — токен истечёт сам
+    }
+  }
+
+  private static openPopup(): Window {
+    const popup = window.open('about:blank', 'gamebox-login', 'width=480,height=720,menubar=no,toolbar=no');
+    if (!popup) throw new IdentityError('popup_blocked', 'Браузер заблокировал окно входа. Разрешите всплывающие окна для этого сайта.');
+    return popup;
+  }
+
+  private static waitForCallback(popup: Window, state: string): Promise<AuthCallbackMessage> {
     return new Promise((resolve, reject) => {
       const cleanup = (): void => {
         window.removeEventListener('message', onMessage);
@@ -69,8 +103,7 @@ export class IdentityClient {
         if (e.data.state !== state) return;
         cleanup();
         popup.close();
-        if (e.data.error || !e.data.code) reject(new IdentityError(e.data.error ?? 'no_code', 'Вход не выполнен'));
-        else resolve(e.data.code);
+        resolve(e.data);
       };
       const closedTimer = window.setInterval(() => {
         if (popup.closed) {

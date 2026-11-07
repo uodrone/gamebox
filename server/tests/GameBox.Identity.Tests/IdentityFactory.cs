@@ -16,6 +16,7 @@ public sealed class IdentityFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Identity:Issuer", "http://localhost/");
         builder.UseSetting("Identity:RedirectUris:0", "http://localhost:5080/auth/callback.html");
+        builder.UseSetting("Identity:PostLogoutRedirectUris:0", "http://localhost:5080/auth/callback.html");
         builder.UseSetting("Identity:AllowedOrigins:0", "http://localhost:5080");
         builder.UseSetting("ConnectionStrings:Identity", "");
         builder.ConfigureTestServices(s => s.AddSingleton<IMailSender>(Mail));

@@ -27,6 +27,8 @@ class PageText {
   static readonly loginFailed = 'Не удалось войти: проверьте ник (2–24 символа).';
   static readonly identityFailed = (message: string) => `Вход не выполнен: ${message}`;
   static readonly loggedOut = 'Вы вышли из аккаунта и играете гостем.';
+  static readonly loggedOutLocally = (blocked: boolean) =>
+    `Вы играете гостем, но сессия на сервере входа осталась${blocked ? ': браузер заблокировал окно выхода' : ''}. Завершить её можно кнопкой «Выйти» на странице «Аккаунт».`;
   static readonly signIn = 'Войти';
   static readonly signOut = 'Выйти';
   static readonly loggedIn = (nick: string) => `Вы вошли как ${nick}.`;
@@ -302,13 +304,20 @@ export class SnowCraftPage {
       await this.loginWithIdentity();
       return;
     }
-    this.identity.forget();
+    const loggingOut = this.identity.logout(); // окно выхода открывается сразу, в обработчике щелчка
     this.api.token = null;
     this.api.player = null;
+    let status: string = PageText.loggedOut;
+    try {
+      await loggingOut;
+    } catch (err) {
+      // токены вкладки уже забыты и отозваны; не завершился только вход на сервере Identity
+      status = PageText.loggedOutLocally(err instanceof IdentityError && err.code === 'popup_blocked');
+    }
     await this.api.ensureGuest();
     this.showNick();
     this.updateLogin();
-    this.el.status.textContent = PageText.loggedOut;
+    this.el.status.textContent = status;
     void this.board.refresh();
   }
 

@@ -30,9 +30,17 @@ export class PlayerSession {
     return t;
   }
 
-  /** Выйти из аккаунта на этой странице: дальше игра продолжается гостем. */
-  forget(): void {
+  /**
+   * Выйти из аккаунта: токены вкладки забываются, refresh-токен отзывается, вход на Identity завершается в окне.
+   * Дальше игра продолжается гостем. Окно открывается сразу, поэтому вызывать — прямо из обработчика щелчка.
+   */
+  async logout(): Promise<void> {
+    const ended = this.identity.logoutWithPopup();
+    ended.catch(() => undefined); // ошибку окна разберёт вызывающий после отзыва токена
+    const t = this.store.tokens;
     this.store.tokens = null;
+    if (t?.refreshToken) await this.identity.revoke(t.refreshToken);
+    await ended;
   }
 
   private async renew(t: PlayerTokens | null): Promise<PlayerTokens> {

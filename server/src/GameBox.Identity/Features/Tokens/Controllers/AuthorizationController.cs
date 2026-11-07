@@ -84,6 +84,8 @@ public sealed class AuthorizationController(
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> EndSession()
     {
+        // завершается вход на Identity (cookie); OpenIddict вернёт на post_logout_redirect_uri клиента вместе со state,
+        // без него — на страницу аккаунта
         await signIn.SignOutAsync();
         return SignOut(new AuthenticationProperties { RedirectUri = "/" }, ServerScheme);
     }
