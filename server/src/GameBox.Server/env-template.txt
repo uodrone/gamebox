@@ -1,0 +1,71 @@
+# Переменные окружения GameBoxServer (сервер игр). Справочный шаблон: .NET сам .env не читает.
+#
+# Где задаются:
+#   - в Docker — compose-файлом (deploy/internal/compose.yml, deploy/dev/compose.yml), значения секретов — из .env рядом с ним;
+#   - без Docker — переменными окружения процесса или appsettings.*.json (в разработке уже заполнен appsettings.Development.json):
+#       bash:        set -a; . ./.env; set +a; dotnet run
+#       PowerShell:  Get-Content .env | Where-Object { $_ -match '^[A-Za-z_]+=' } | ForEach-Object { $k,$v = $_ -split '=',2; Set-Item "env:$k" $v }; dotnet run
+#
+# Имена — стандарт ASP.NET Core: секция__ключ, элементы массива — __0, __1… Пустая строка = значение по умолчанию.
+# Полный список и значения по умолчанию — docs/ENVIRONMENT.md.
+
+# ---------------------------------------------------------------- запуск
+# Development | Production. В Development: тестовый вход аккаунтом, Swagger, подробные ошибки.
+ASPNETCORE_ENVIRONMENT=Production
+# Адрес прослушивания (в образе уже http://+:8080).
+ASPNETCORE_URLS=http://+:8080
+
+# ---------------------------------------------------------------- обязательное
+# Секрет подписи билетов комнат и токенов собственной выдачи (HS256), не короче 32 символов.
+GameBox__TokenSecret=
+# PostgreSQL 15. Пусто — таблицы лидеров и матчи в памяти до перезапуска (только для разработки).
+ConnectionStrings__GameBox=Host=postgres;Database=gamebox;Username=gamebox;Password=
+
+# ---------------------------------------------------------------- доступ с сайтов
+# Origin страниц, которым разрешены API и WebSocket: платформа и домен каждой игры.
+GameBox__AllowedOrigins__0=https://games.example.ru
+GameBox__AllowedOrigins__1=https://snowcraft.games.example.ru
+# IP обратного прокси (туннеля), которому доверяется X-Forwarded-For.
+GameBox__TrustedProxies__0=
+# Сайты-встройщики по публичному ключу (frame-ancestors). В продакшене этот заголовок ставит Caddy, здесь — для разработки.
+GameBox__EmbedSites__demo__0=
+
+# ---------------------------------------------------------------- Identity Server
+# Issuer Identity: токены игроков проверяются по его ключам (JWKS). Пусто — только собственные токены (без аккаунтов).
+GameBox__IdentityAuthority=https://id.games.example.ru/
+# Адрес Identity во внутренней сети для загрузки ключей (Docker). Пусто — по IdentityAuthority.
+GameBox__IdentityInternalAddress=http://identity:8080/
+# Требовать HTTPS для метаданных Identity (false — только в разработке).
+GameBox__IdentityRequireHttps=true
+# Клиент платформы в Identity.
+GameBox__IdentityClientId=gamebox-web
+
+# ---------------------------------------------------------------- игра и лимиты (значения по умолчанию разумны)
+GameBox__Season=s1
+GameBox__GuestTokenMinutes=15
+GameBox__RoomTtlSeconds=600
+GameBox__ReconnectGraceSeconds=30
+GameBox__HeartbeatTimeoutSeconds=20
+GameBox__QuickMatchWaitSeconds=15
+GameBox__MaxRoomsPerPlayer=3
+GameBox__MaxConnectionsPerIp=16
+GameBox__MaxMessageBytes=4096
+GameBox__MaxMessagesPerSecond=90
+
+# ---------------------------------------------------------------- только разработка
+# Тестовый вход аккаунтом по нику (без Identity). Никогда не включать в продакшене.
+GameBox__DevAccounts=false
+# Раздавать статику Frontend этим же сервером (путь к frontend/dist) и config.json для неё.
+GameBox__StaticRoot=
+GameBox__Frontend__Api=
+GameBox__Frontend__Games__snowcraft=
+
+# ---------------------------------------------------------------- наблюдаемость
+# Логи JSON-строками (для сборщика логов). Пусто — JSON вне Development.
+Observability__JsonLogs=
+# Публиковать /metrics для Prometheus.
+Observability__MetricsEnabled=true
+# Уровень логов Serilog (Verbose, Debug, Information, Warning, Error).
+Serilog__MinimumLevel__Default=Information
+# Адрес, который опрашивает healthcheck контейнера (dotnet GameBox.Server.dll --healthcheck).
+HEALTHCHECK_URL=http://localhost:8080/health

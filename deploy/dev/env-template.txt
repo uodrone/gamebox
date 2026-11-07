@@ -1,0 +1,10 @@
+# Шаблон .env для разработки в контейнерах (deploy/dev/compose.yml). Файл необязателен:
+# без .env всё работает с тестовыми значениями, прописанными в compose.yml.
+#
+# Как использовать:   cp env-template.txt .env   →   docker compose up --build   (из этой папки)
+# Полный список переменных — docs/ENVIRONMENT.md.
+
+# Проверить уведомления о сбоях на своём Telegram-боте (токен от @BotFather и id чата).
+# Пусто — Alertmanager работает без отправки, алерты видны на http://localhost:9093.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=

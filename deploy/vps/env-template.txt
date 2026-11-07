@@ -1,0 +1,23 @@
+# Шаблон .env для VPS (обратный прокси Caddy с Let's Encrypt, сервер туннеля, статика Frontend).
+#
+# Как использовать:
+#   1. Скопируйте рядом под именем .env:     cp env-template.txt .env
+#   2. Заполните значения — все обязательны.
+#   3. Ограничьте доступ:                     chmod 600 .env
+#   4. Запуск из этой папки:                  docker compose up -d
+#
+# Секретов здесь нет: токены туннеля лежат в deploy/rathole/server.toml (по образцу server.toml.example).
+# На каждый домен нужна DNS-запись A/AAAA на IP этого VPS — сертификаты Caddy получит сам.
+# Полный список переменных — docs/ENVIRONMENT.md.
+
+# Почта для Let's Encrypt (уведомления об истечении сертификатов).
+ACME_EMAIL=admin@example.ru
+
+# Домен платформы: каталог игр, загрузчик встраивания embed.js, config.json.
+PLATFORM_DOMAIN=games.example.ru
+# Домен страницы игры SnowCraft (свой origin у каждой игры, ТЗ 6). Та же статика, контейнер различает домены по Host.
+SNOWCRAFT_DOMAIN=snowcraft.games.example.ru
+# Домен API и WebSocket сервера игр (трафик уходит в туннель). Попадает и в config.json страниц.
+GAMEBOX_DOMAIN=api.games.example.ru
+# Домен Identity Server (страницы входа и /connect/*, через туннель).
+IDENTITY_DOMAIN=id.games.example.ru

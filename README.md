@@ -110,7 +110,7 @@ GameBox и Identity устроены одинаково: домены (`Features
 1. В Telegram напишите @BotFather → `/newbot` → получите токен вида `123456789:AA…`.
 2. Напишите своему боту любое сообщение (или добавьте его в группу дежурных и напишите там).
 3. Узнайте id чата: откройте `https://api.telegram.org/bot<ТОКЕН>/getUpdates` и возьмите `message.chat.id` (у групп он отрицательный).
-4. Впишите в `.env` внутреннего контура `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` и перезапустите: `docker compose --env-file ../../.env -f compose.yml up -d alertmanager` (из `deploy/internal`). В журнале Alertmanager появится «Уведомления в Telegram включены».
+4. Впишите в `.env` внутреннего контура `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` и перезапустите: `docker compose up -d alertmanager` (из `deploy/internal`). В журнале Alertmanager появится «Уведомления в Telegram включены».
 5. Проверка — тестовый алерт, сообщение придёт примерно через 30 секунд:
 
 ```bash
@@ -141,7 +141,7 @@ node tools/smoke/identity-smoke.mjs            # регистрация → пи
 docker compose -f deploy/dev/compose.yml up --build      # платформа :8081, Identity :8082, письма :8025
 ```
 
-Продакшен: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` по образцу `.env.example`; ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).
+Продакшен: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` рядом с compose-файлом, по образцу `env-template.txt` своей папки (на каждой машине свой); список всех переменных — [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md); ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).
 
 ## Встраивание
 

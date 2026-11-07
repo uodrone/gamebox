@@ -1,0 +1,72 @@
+# Переменные окружения Identity Server (аккаунты, вход, токены). Справочный шаблон: .NET сам .env не читает.
+#
+# Где задаются:
+#   - в Docker — compose-файлом (deploy/internal/compose.yml, deploy/dev/compose.yml), секреты — из .env рядом с ним;
+#   - без Docker — переменными окружения процесса или appsettings.*.json (в разработке уже заполнен appsettings.Development.json):
+#       bash:        set -a; . ./.env; set +a; dotnet run
+#       PowerShell:  Get-Content .env | Where-Object { $_ -match '^[A-Za-z_]+=' } | ForEach-Object { $k,$v = $_ -split '=',2; Set-Item "env:$k" $v }; dotnet run
+#
+# Имена — стандарт ASP.NET Core: секция__ключ, элементы массива — __0, __1… Полный список — docs/ENVIRONMENT.md.
+
+# ---------------------------------------------------------------- запуск
+# Development | Production. Вне Development обязательны ключи токенов (SigningKeyPath, EncryptionKeyPath).
+ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_URLS=http://+:8080
+
+# ---------------------------------------------------------------- обязательное
+# Внешний адрес Identity — issuer токенов (со слешем на конце).
+Identity__Issuer=https://id.games.example.ru/
+# PostgreSQL 15 (своя база, отдельно от GameBox). Пусто — аккаунты в памяти до перезапуска (только для разработки).
+ConnectionStrings__Identity=Host=postgres;Database=identity;Username=identity;Password=
+# RSA-ключи в PEM: подпись токенов и шифрование служебных токенов (openssl genrsa -out signing.pem 3072).
+Identity__SigningKeyPath=/secrets/signing.pem
+Identity__EncryptionKeyPath=/secrets/encryption.pem
+# Куда страница входа возвращает код и куда ведёт выход: auth/callback.html на домене каждой игры.
+Identity__RedirectUris__0=https://snowcraft.games.example.ru/auth/callback.html
+Identity__PostLogoutRedirectUris__0=https://snowcraft.games.example.ru/auth/callback.html
+# Origin страниц игр, которым разрешены запросы к /connect/token (CORS).
+Identity__AllowedOrigins__0=https://snowcraft.games.example.ru
+
+# ---------------------------------------------------------------- связь с сервером игр
+# Внутренний адрес GameBoxServer: удаление данных игрока после удаления аккаунта. Пусто — задания копятся.
+Identity__GameBoxInternalUrl=http://gamebox:8080/
+# Как часто доставлять задания на удаление, секунд.
+Identity__ErasureIntervalSeconds=15
+# Аудитория токенов (должна совпадать с GameBox__Audience).
+Identity__GameAudience=gamebox
+# Клиент платформы (должен совпадать с GameBox__IdentityClientId).
+Identity__WebClientId=gamebox-web
+
+# ---------------------------------------------------------------- токены и сессии
+Identity__AccessTokenMinutes=15
+Identity__RefreshTokenDays=30
+# Папка ключей Data Protection (cookie входа, ссылки из писем) — в Docker том /keys, иначе перезапуск разлогинит всех.
+Identity__DataProtectionPath=/keys
+# IP обратного прокси (туннеля), которому доверяется X-Forwarded-For.
+Identity__TrustedProxies__0=
+# Ссылка на политику обработки персональных данных на странице регистрации.
+Identity__PrivacyPolicyUrl=/Privacy
+
+# ---------------------------------------------------------------- почта
+# Smtp — отправка через сервер (продакшен, Mailpit); Pickup — файлы .eml в папку (разработка без Docker).
+Email__Mode=Smtp
+Email__Host=
+Email__Port=587
+Email__UseStartTls=true
+Email__User=
+Email__Password=
+Email__FromAddress=no-reply@games.example.ru
+Email__FromName=GameBox
+# Папка писем в режиме Pickup.
+Email__PickupDirectory=mail
+
+# ---------------------------------------------------------------- вход через Google
+# OAuth-клиент Google (redirect URI в консоли Google: https://<Identity>/signin-google). Пусто — кнопка скрыта.
+Authentication__Google__ClientId=
+Authentication__Google__ClientSecret=
+
+# ---------------------------------------------------------------- наблюдаемость
+Observability__JsonLogs=
+Observability__MetricsEnabled=true
+Serilog__MinimumLevel__Default=Information
+HEALTHCHECK_URL=http://localhost:8080/health

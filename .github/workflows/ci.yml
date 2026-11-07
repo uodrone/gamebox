@@ -75,10 +75,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cp .env.example .env && sed -i 's/=$/=ci-placeholder-value-0123456789abcdef/' .env
+      - name: Переменные окружения — compose, шаблоны и docs/ENVIRONMENT.md согласованы
+        run: node tools/ci/check-env.mjs
+      - name: .env из шаблонов (пустые значения — заглушки)
+        run: |
+          for d in deploy/internal deploy/vps; do
+            sed 's/=$/=ci-placeholder-value-0123456789abcdef/' "$d/env-template.txt" > "$d/.env"
+          done
       - run: docker compose -f deploy/dev/compose.yml config -q
-      - run: docker compose --env-file .env -f deploy/internal/compose.yml config -q
-      - run: docker compose --env-file .env -f deploy/vps/compose.yml config -q
+      - run: docker compose -f deploy/internal/compose.yml config -q
+      - run: docker compose -f deploy/vps/compose.yml config -q
       - name: Образы GameBox и Identity собираются
         run: |
           docker build -q -f server/src/GameBox.Server/Dockerfile -t gamebox-server .

@@ -1,5 +1,5 @@
 # VPS в российском дата-центре (ТЗ 10, 18.2): обратный прокси с Let's Encrypt, сервер туннеля, статика Frontend.
-# Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/vps)
+# Запуск из этой папки: cp env-template.txt .env (заполнить, chmod 600) → docker compose up -d
 name: gamebox-vps
 
 services:

@@ -1,5 +1,5 @@
 # Внутренний контур (ТЗ 18.2): GameBoxServer, Identity Server, PostgreSQL 15, клиент туннеля, Prometheus и Grafana. Входящих портов наружу нет.
-# Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/internal)
+# Запуск из этой папки: cp env-template.txt .env (заполнить, chmod 600) → docker compose up -d
 name: gamebox-internal
 
 services:
