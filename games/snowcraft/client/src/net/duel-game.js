@@ -27,7 +27,13 @@ export class SnowCraftDuelGame {
     this.opts = { sound: true, graceSeconds: 30, ...options };
     this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     this.sfx = new Sfx(this.opts.sound !== false);
-    this.ui = createUI(this.root, { soundOn: this.sfx.enabled, onPause: () => {}, onSound: () => this.toggleSound() });
+    this.ui = createUI(this.root, {
+      soundOn: this.sfx.enabled,
+      onPause: () => {},
+      onSound: () => this.toggleSound(),
+      roundTotal: 0,
+      scoreLabel: DuelText.seriesLabel,
+    });
     this.ui.setPaused(true); // сетевой матч не ставится на паузу
     this.canvas = this.ui.canvas;
     this.ctx = this.canvas.getContext('2d');

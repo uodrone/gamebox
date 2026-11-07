@@ -91,12 +91,13 @@ export function createUI(root, handlers) {
   const roundChip = el('div', 'chip');
   roundChip.append(`${T.round} `);
   const roundNum = el('b', '', '1');
-  const roundTotal = el('span', '', ` / ${FINAL_ROUND}`);
+  const total = handlers.roundTotal === undefined ? FINAL_ROUND : handlers.roundTotal; // в дуэли общего числа раундов нет
+  const roundTotal = el('span', '', total ? ` / ${total}` : '');
   roundChip.append(roundNum, roundTotal);
   left.append(roundChip);
 
   const scoreChip = el('div', 'chip score');
-  scoreChip.append(`${T.score} `);
+  scoreChip.append(`${handlers.scoreLabel || T.score} `);
   const scoreNum = el('b', '', '0');
   scoreChip.append(scoreNum);
 

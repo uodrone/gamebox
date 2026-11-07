@@ -4,6 +4,7 @@ import { DUEL_WINS_TO_MATCH } from '../config.js';
 export class DuelText {
   static connecting = 'Подключаемся…';
   static lobbyTitle = 'Дуэль 3 на 3';
+  static seriesLabel = 'Серия';
   static waitingOpponent = 'Ждём соперника. Отправьте ему ссылку-приглашение.';
   static rules = `Серия до ${DUEL_WINS_TO_MATCH} побед. У каждого по три мальчика, мальчик выбывает со второго попадания.`;
   static youAreRed = 'Вы играете красными (справа внизу).';
