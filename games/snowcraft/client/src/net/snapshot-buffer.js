@@ -51,21 +51,26 @@ export class SnapshotBuffer {
     const B = items[b];
     if (A.round !== B.round || B.tick === A.tick) return B;
     const k = (t - A.tick) / (B.tick - A.tick);
-    const lerp = (x, y) => x + (y - x) * k;
-    const boys = (as, bs) => bs.map((bb, i) => {
-      const aa = as[i];
-      return aa ? { ...bb, x: lerp(aa.x, bb.x), y: lerp(aa.y, bb.y) } : bb;
-    });
     const prevBalls = new Map(A.balls.map((x) => [x.id, x]));
     return {
       ...B,
-      player: boys(A.player, B.player),
-      enemies: boys(A.enemies, B.enemies),
+      player: SnapshotBuffer.lerpBoys(A.player, B.player, k),
+      enemies: SnapshotBuffer.lerpBoys(A.enemies, B.enemies, k),
       balls: B.balls.map((bb) => {
         const aa = prevBalls.get(bb.id);
-        return aa ? { ...bb, x: lerp(aa.x, bb.x), y: lerp(aa.y, bb.y) } : bb;
+        return aa ? SnapshotBuffer.lerpPoint(aa, bb, k) : bb;
       }),
     };
+  }
+
+  /** Объект b с координатами, сдвинутыми от a к b на долю k. */
+  static lerpPoint(a, b, k) {
+    return { ...b, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+  }
+
+  /** Мальчики из b, интерполированные от позиций a (по индексу). */
+  static lerpBoys(as, bs, k) {
+    return bs.map((bb, i) => (as[i] ? SnapshotBuffer.lerpPoint(as[i], bb, k) : bb));
   }
 
   /** Забрать события снапшотов, чей тик уже показан. */

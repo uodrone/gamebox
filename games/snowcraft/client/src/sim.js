@@ -10,6 +10,7 @@
 
 import * as C from './config.js';
 import { Rng } from './rng.js';
+import { Fnv1a } from './fnv1a.js';
 
 const ENEMY_HITTABLE = new Set(['ready', 'walk', 'windup', 'cock', 'toss', 'recover']);
 const PHASE_CODE = { idle: 0, playing: 1, roundWon: 2, lost: 3, won: 4, matchOver: 5 };
@@ -585,11 +586,8 @@ export class SnowCraftSim {
 
   /** Хеш состояния (FNV-1a) — для тестов детерминизма и сверки с C#. */
   stateHash() {
-    let h = 0x811c9dc5;
-    const mix = (v) => {
-      h ^= v | 0;
-      h = Math.imul(h, 0x01000193) >>> 0;
-    };
+    const hash = new Fnv1a();
+    const mix = hash.mix;
     mix(this.tick); mix(this.round); mix(this.score); mix(this.rng.s); mix(PHASE_CODE[this.phase]);
     for (const o of this.obstacles) { mix(o.x); mix(o.y); }
     for (const p of this.player) { mix(p.x); mix(p.y); mix(STATE_CODE[p.state]); mix(p.hits); mix(p.power); mix(p.steps); }
@@ -599,6 +597,6 @@ export class SnowCraftSim {
       mix(this.wins.p); mix(this.wins.e); mix(this.roundTicks);
       for (const e of this.enemies) mix(e.power);
     }
-    return h >>> 0;
+    return hash.value;
   }
 }

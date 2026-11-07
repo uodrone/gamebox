@@ -1,13 +1,7 @@
 // HTTP API платформы GameBox: гостевой вход, комнаты по ссылке, быстрая игра, проверка соло-результата.
 // Токен живёт только в памяти страницы: сторонние куки в iframe блокируются, хранилища не используем (ТЗ 5).
 
-export class GameBoxApiError extends Error {
-  constructor(status, code, message) {
-    super(message || code);
-    this.status = status;
-    this.code = code;
-  }
-}
+import { GameBoxApiError } from './gamebox-api-error.js';
 
 export class GameBoxApi {
   /** @param {{ baseUrl?: string, token?: string, nick?: string }} [options] */

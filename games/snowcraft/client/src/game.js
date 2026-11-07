@@ -6,9 +6,9 @@ import { SnowCraftSim } from './sim.js';
 import { Renderer } from './renderer.js';
 import { Effects } from './effects.js';
 import { Sfx } from './audio.js';
-import { createUI } from './ui.js';
-import { T, startContent, endContent } from './strings.js';
-import { newYearMood, parseDate } from './season.js';
+import { GameUI } from './ui.js';
+import { GameText } from './strings.js';
+import { NewYearSeason } from './season.js';
 
 const STEP_MS = 1000 / TICKS_PER_SEC;
 const BANNER_TICKS = 110; // около 1,8 с
@@ -25,7 +25,7 @@ export class SnowCraftGame {
     this.opts = { sound: true, seed: null, ...options };
     this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     this.sfx = new Sfx(this.opts.sound !== false);
-    this.ui = createUI(this.root, {
+    this.ui = new GameUI(this.root, {
       soundOn: this.sfx.enabled,
       onPause: () => this.pause(),
       onSound: () => this._toggleSound(),
@@ -219,14 +219,14 @@ export class SnowCraftGame {
 
   /** Новогодний сезон по дате устройства (или по настройке date). */
   _mood() {
-    return newYearMood(this.opts.date ? parseDate(this.opts.date) : new Date());
+    return NewYearSeason.mood(this.opts.date ? NewYearSeason.parseDate(this.opts.date) : new Date());
   }
 
   _showStart() {
     this.ui.showScreen({
       festive: true,
-      ...startContent(this._mood()),
-      button: T.play,
+      ...GameText.startContent(this._mood()),
+      button: GameText.play,
       onClick: () => { this.sfx.unlock(); this.sfx.play('click'); this.restart(); },
     });
   }
@@ -250,7 +250,7 @@ export class SnowCraftGame {
     this.resumeState = this.state;
     this.state = 'paused';
     this.ui.setPaused(true);
-    this.ui.showScreen({ title: T.paused, button: T.resume, onClick: () => this.resume() });
+    this.ui.showScreen({ title: GameText.paused, button: GameText.resume, onClick: () => this.resume() });
   }
 
   resume() {
@@ -276,8 +276,8 @@ export class SnowCraftGame {
     this._emit('gameOver', { won, score: g.score, round: g.round, run: this.getRunRecord() });
     this.ui.showScreen({
       festive: true,
-      ...endContent({ won, mood: this._mood(), round: g.round, score: g.score }),
-      button: T.again,
+      ...GameText.endContent({ won, mood: this._mood(), round: g.round, score: g.score }),
+      button: GameText.again,
       onClick: () => { this.sfx.play('click'); this.restart(); },
     });
   }
@@ -322,7 +322,7 @@ export class SnowCraftGame {
         this._cancelDrag();
         this.state = 'banner';
         this.phaseTicks = BANNER_TICKS;
-        this.ui.showBanner(T.roundWon(g.round), T.roundNext(SnowCraftSim.enemiesForRound(g.round + 1)));
+        this.ui.showBanner(GameText.roundWon(g.round), GameText.roundNext(SnowCraftSim.enemiesForRound(g.round + 1)));
       } else if (g.phase === 'lost' || g.phase === 'won') {
         this._cancelDrag();
         this.state = 'ending';

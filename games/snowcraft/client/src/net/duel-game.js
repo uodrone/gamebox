@@ -7,7 +7,7 @@ import { SnowCraftSim } from '../sim.js';
 import { Renderer } from '../renderer.js';
 import { Effects } from '../effects.js';
 import { Sfx } from '../audio.js';
-import { createUI } from '../ui.js';
+import { GameUI } from '../ui.js';
 import { NetClient } from './net-client.js';
 import { NetProtocol } from './net-protocol.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
@@ -27,7 +27,7 @@ export class SnowCraftDuelGame {
     this.opts = { sound: true, graceSeconds: 30, ...options };
     this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     this.sfx = new Sfx(this.opts.sound !== false);
-    this.ui = createUI(this.root, {
+    this.ui = new GameUI(this.root, {
       soundOn: this.sfx.enabled,
       onPause: () => {},
       onSound: () => this.toggleSound(),

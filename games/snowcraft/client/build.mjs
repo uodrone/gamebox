@@ -3,39 +3,41 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-mkdirSync('dist', { recursive: true });
+class SnowCraftBuild {
+  static async run() {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+    mkdirSync('dist', { recursive: true });
 
-const common = {
-  entryPoints: ['src/index.js'],
-  bundle: true,
-  format: 'iife',
-  globalName: 'SnowCraft',
-  target: ['es2020'],
-  legalComments: 'none',
-  banner: { js: `/*! SnowCraft solo v${pkg.version} */` },
-};
-await build({ ...common, outfile: 'dist/snowcraft.js' });
-await build({ ...common, minify: true, outfile: 'dist/snowcraft.min.js' });
+    const common = {
+      entryPoints: ['src/index.js'],
+      bundle: true,
+      format: 'iife',
+      globalName: 'SnowCraft',
+      target: ['es2020'],
+      legalComments: 'none',
+      banner: { js: `/*! SnowCraft solo v${pkg.version} */` },
+    };
+    await build({ ...common, outfile: 'dist/snowcraft.js' });
+    await build({ ...common, minify: true, outfile: 'dist/snowcraft.min.js' });
 
-// Сборка для платформы GameBox: соло + сетевая дуэль (глобальное имя SnowCraftPlatform).
-// CDN-сборка выше остаётся без сетевого кода, как требует соло-ТЗ.
-const platform = {
-  ...common,
-  entryPoints: ['src/net/platform-entry.js'],
-  globalName: 'SnowCraftPlatform',
-  footer: { js: 'SnowCraftPlatform = SnowCraftPlatform.SnowCraftPlatform;' },
-  banner: { js: `/*! SnowCraft platform v${pkg.version} */` },
-};
-await build({ ...platform, outfile: 'dist/snowcraft-platform.js', sourcemap: true });
-await build({ ...platform, minify: true, outfile: 'dist/snowcraft-platform.min.js' });
+    // Сборка для платформы GameBox: соло + сетевая дуэль (глобальное имя SnowCraftPlatform).
+    // CDN-сборка выше остаётся без сетевого кода, как требует соло-ТЗ.
+    const platform = {
+      ...common,
+      entryPoints: ['src/net/platform-entry.js'],
+      globalName: 'SnowCraftPlatform',
+      footer: { js: 'SnowCraftPlatform = SnowCraftPlatform.SnowCraftPlatform;' },
+      banner: { js: `/*! SnowCraft platform v${pkg.version} */` },
+    };
+    await build({ ...platform, outfile: 'dist/snowcraft-platform.js', sourcemap: true });
+    await build({ ...platform, minify: true, outfile: 'dist/snowcraft-platform.min.js' });
 
-const min = readFileSync('dist/snowcraft.min.js');
-const sri = `sha384-${createHash('sha384').update(min).digest('base64')}`;
-writeFileSync('dist/snowcraft.min.js.sri.txt', `${sri}\n`);
+    const min = readFileSync('dist/snowcraft.min.js');
+    const sri = `sha384-${createHash('sha384').update(min).digest('base64')}`;
+    writeFileSync('dist/snowcraft.min.js.sri.txt', `${sri}\n`);
 
-const inline = min.toString('utf8').replace(/<\/script/gi, '<\\/script');
-const demo = `<!doctype html>
+    const inline = min.toString('utf8').replace(/<\/script/gi, '<\\/script');
+    const demo = `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -71,8 +73,12 @@ const demo = `<!doctype html>
 </body>
 </html>
 `;
-writeFileSync('dist/demo.html', demo);
+    writeFileSync('dist/demo.html', demo);
 
-console.log(`snowcraft.js      ${(readFileSync('dist/snowcraft.js').length / 1024).toFixed(1)} КБ`);
-console.log(`snowcraft.min.js  ${(min.length / 1024).toFixed(1)} КБ`);
-console.log(`SRI: ${sri}`);
+    console.log(`snowcraft.js      ${(readFileSync('dist/snowcraft.js').length / 1024).toFixed(1)} КБ`);
+    console.log(`snowcraft.min.js  ${(min.length / 1024).toFixed(1)} КБ`);
+    console.log(`SRI: ${sri}`);
+  }
+}
+
+await SnowCraftBuild.run();

@@ -1,5 +1,5 @@
 // Интерфейс вокруг поля: индикаторы, экраны, баннер. Строится в Shadow DOM, чтобы стили страницы не влияли на игру.
-import { T } from './strings.js';
+import { GameText } from './strings.js';
 import { STAGE_W, STAGE_H, FINAL_ROUND, PLAYER_BOYS, PLAYER_HITS_TO_FALL } from './config.js';
 
 const CSS = `
@@ -69,144 +69,157 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v
 const ICON_SND_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9zM15.5 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.4 5.6a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10z"/></svg>';
 const ICON_SND_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9zM16 9.4 17.4 8 19.5 10.1 21.6 8 23 9.4 20.9 11.5 23 13.6 21.6 15 19.5 12.9 17.4 15 16 13.6 18.1 11.5z"/></svg>';
 
-function el(tag, cls, text) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
 
-export function createUI(root, handlers) {
-  const style = document.createElement('style');
-  style.textContent = CSS;
-
-  const sc = el('div', 'sc');
-  const canvas = el('canvas');
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', T.canvasLabel);
-
-  // индикаторы
-  const hud = el('div', 'hud');
-  const left = el('div', 'grp');
-  const roundChip = el('div', 'chip');
-  roundChip.append(`${T.round} `);
-  const roundNum = el('b', '', '1');
-  const total = handlers.roundTotal === undefined ? FINAL_ROUND : handlers.roundTotal; // в дуэли общего числа раундов нет
-  const roundTotal = el('span', '', total ? ` / ${total}` : '');
-  roundChip.append(roundNum, roundTotal);
-  left.append(roundChip);
-
-  const scoreChip = el('div', 'chip score');
-  scoreChip.append(`${handlers.scoreLabel || T.score} `);
-  const scoreNum = el('b', '', '0');
-  scoreChip.append(scoreNum);
-
-  const right = el('div', 'grp');
-  const boysChip = el('div', 'chip');
-  const boys = [];
-  for (let i = 0; i < PLAYER_BOYS; i++) {
-    const b = el('div', 'boy');
-    const pips = [];
-    for (let k = 0; k < PLAYER_HITS_TO_FALL; k++) {
-      const p = el('div', 'pip');
-      b.append(p);
-      pips.push(p);
-    }
-    boysChip.append(b);
-    boys.push({ b, pips });
+/**
+ * Интерфейс игры в Shadow DOM: холст, индикаторы (HUD), экран-карточка и баннер.
+ * handlers: onPause, onSound, soundOn; для дуэли — roundTotal (0 — без «/ N») и scoreLabel.
+ */
+export class GameUI {
+  /** Элемент с классом и текстом. */
+  static el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
   }
-  const foeChip = el('div', 'chip');
-  foeChip.title = T.foes;
-  foeChip.append(el('div', 'foe-dot'));
-  const foeNum = el('b', '', '3');
-  foeChip.append(foeNum);
 
-  const pauseBtn = el('button', 'ib');
-  pauseBtn.type = 'button';
-  pauseBtn.setAttribute('aria-label', T.pauseBtn);
-  pauseBtn.innerHTML = ICON_PAUSE;
-  const sndBtn = el('button', 'ib');
-  sndBtn.type = 'button';
-  right.append(boysChip, foeChip, pauseBtn, sndBtn);
-  hud.append(left, scoreChip, right);
+  constructor(root, handlers) {
+    const el = GameUI.el;
+    this.root = root;
+    this.hudKey = '';
 
-  // экран-карточка и баннер
-  const screen = el('div', 'screen');
-  screen.hidden = true;
-  const card = el('div', 'card');
-  screen.append(card);
-  const banner = el('div', 'banner');
-  banner.hidden = true;
-  const bTitle = el('strong');
-  const bSub = el('span');
-  banner.append(bTitle, bSub);
+    const style = document.createElement('style');
+    style.textContent = CSS;
 
-  sc.append(canvas, hud, banner, screen);
-  root.append(style, sc);
+    this.sc = el('div', 'sc');
+    this.canvas = el('canvas');
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', GameText.canvasLabel);
 
-  pauseBtn.addEventListener('click', () => handlers.onPause());
-  sndBtn.addEventListener('click', () => handlers.onSound());
+    // индикаторы
+    const hud = el('div', 'hud');
+    const left = el('div', 'grp');
+    const roundChip = el('div', 'chip');
+    roundChip.append(`${GameText.round} `);
+    this.roundNum = el('b', '', '1');
+    const total = handlers.roundTotal === undefined ? FINAL_ROUND : handlers.roundTotal; // в дуэли общего числа раундов нет
+    roundChip.append(this.roundNum, el('span', '', total ? ` / ${total}` : ''));
+    left.append(roundChip);
 
-  let hudKey = '';
-  const api = {
-    sc,
-    canvas,
-    setScale(u) {
-      sc.style.setProperty('--u', `${u}px`);
-    },
-    setHud(h) {
-      const key = `${h.round}|${h.score}|${h.foes}|${h.boys.join(',')}`;
-      if (key === hudKey) return;
-      hudKey = key;
-      roundNum.textContent = String(h.round);
-      scoreNum.textContent = String(h.score);
-      foeNum.textContent = String(h.foes);
-      boys.forEach((x, i) => {
-        const lives = h.boys[i];
-        x.b.classList.toggle('dead', lives <= 0);
-        x.pips.forEach((p, k) => p.classList.toggle('off', k >= lives));
-      });
-    },
-    setSound(on) {
-      sndBtn.innerHTML = on ? ICON_SND_ON : ICON_SND_OFF;
-      sndBtn.setAttribute('aria-label', on ? T.soundOn : T.soundOff);
-      sndBtn.setAttribute('aria-pressed', String(!on));
-    },
-    showScreen({ title, greeting, greetingFirst = false, festive = false, lines = [], stats = [], button, onClick }) {
-      card.replaceChildren();
-      screen.classList.toggle('festive', festive);
-      screen.classList.toggle('has-greet', Boolean(greeting));
-      if (greeting && greetingFirst) card.append(el('p', 'greet', greeting));
-      card.append(el('h1', '', title));
-      if (greeting && !greetingFirst) card.append(el('p', 'greet', greeting));
-      for (const l of lines) card.append(el('p', '', l));
-      for (const s of stats) card.append(el('p', 'stat', s));
-      const btn = el('button', 'btn', button);
-      btn.type = 'button';
-      btn.addEventListener('click', () => onClick());
-      card.append(btn);
-      screen.hidden = false;
-      btn.focus({ preventScroll: true });
-    },
-    hideScreen() {
-      screen.hidden = true;
-    },
-    showBanner(title, sub) {
-      bTitle.textContent = title;
-      bSub.textContent = sub;
-      banner.hidden = false;
-    },
-    hideBanner() {
-      banner.hidden = true;
-    },
-    setPaused(on) {
-      pauseBtn.disabled = on;
-    },
-    destroy() {
-      root.replaceChildren();
-    },
-  };
-  api.setSound(handlers.soundOn);
-  return api;
+    const scoreChip = el('div', 'chip score');
+    scoreChip.append(`${handlers.scoreLabel || GameText.score} `);
+    this.scoreNum = el('b', '', '0');
+    scoreChip.append(this.scoreNum);
+
+    const right = el('div', 'grp');
+    const boysChip = el('div', 'chip');
+    this.boys = [];
+    for (let i = 0; i < PLAYER_BOYS; i++) {
+      const b = el('div', 'boy');
+      const pips = [];
+      for (let k = 0; k < PLAYER_HITS_TO_FALL; k++) {
+        const p = el('div', 'pip');
+        b.append(p);
+        pips.push(p);
+      }
+      boysChip.append(b);
+      this.boys.push({ b, pips });
+    }
+    const foeChip = el('div', 'chip');
+    foeChip.title = GameText.foes;
+    foeChip.append(el('div', 'foe-dot'));
+    this.foeNum = el('b', '', '3');
+    foeChip.append(this.foeNum);
+
+    this.pauseBtn = el('button', 'ib');
+    this.pauseBtn.type = 'button';
+    this.pauseBtn.setAttribute('aria-label', GameText.pauseBtn);
+    this.pauseBtn.innerHTML = ICON_PAUSE;
+    this.sndBtn = el('button', 'ib');
+    this.sndBtn.type = 'button';
+    right.append(boysChip, foeChip, this.pauseBtn, this.sndBtn);
+    hud.append(left, scoreChip, right);
+
+    // экран-карточка и баннер
+    this.screen = el('div', 'screen');
+    this.screen.hidden = true;
+    this.card = el('div', 'card');
+    this.screen.append(this.card);
+    this.banner = el('div', 'banner');
+    this.banner.hidden = true;
+    this.bTitle = el('strong');
+    this.bSub = el('span');
+    this.banner.append(this.bTitle, this.bSub);
+
+    this.sc.append(this.canvas, hud, this.banner, this.screen);
+    root.append(style, this.sc);
+
+    this.pauseBtn.addEventListener('click', () => handlers.onPause());
+    this.sndBtn.addEventListener('click', () => handlers.onSound());
+    this.setSound(handlers.soundOn);
+  }
+
+  setScale(u) {
+    this.sc.style.setProperty('--u', `${u}px`);
+  }
+
+  setHud(h) {
+    const key = `${h.round}|${h.score}|${h.foes}|${h.boys.join(',')}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
+    this.roundNum.textContent = String(h.round);
+    this.scoreNum.textContent = String(h.score);
+    this.foeNum.textContent = String(h.foes);
+    this.boys.forEach((x, i) => {
+      const lives = h.boys[i];
+      x.b.classList.toggle('dead', lives <= 0);
+      x.pips.forEach((p, k) => p.classList.toggle('off', k >= lives));
+    });
+  }
+
+  setSound(on) {
+    this.sndBtn.innerHTML = on ? ICON_SND_ON : ICON_SND_OFF;
+    this.sndBtn.setAttribute('aria-label', on ? GameText.soundOn : GameText.soundOff);
+    this.sndBtn.setAttribute('aria-pressed', String(!on));
+  }
+
+  showScreen({ title, greeting, greetingFirst = false, festive = false, lines = [], stats = [], button, onClick }) {
+    const el = GameUI.el;
+    this.card.replaceChildren();
+    this.screen.classList.toggle('festive', festive);
+    this.screen.classList.toggle('has-greet', Boolean(greeting));
+    if (greeting && greetingFirst) this.card.append(el('p', 'greet', greeting));
+    this.card.append(el('h1', '', title));
+    if (greeting && !greetingFirst) this.card.append(el('p', 'greet', greeting));
+    for (const l of lines) this.card.append(el('p', '', l));
+    for (const s of stats) this.card.append(el('p', 'stat', s));
+    const btn = el('button', 'btn', button);
+    btn.type = 'button';
+    btn.addEventListener('click', () => onClick());
+    this.card.append(btn);
+    this.screen.hidden = false;
+    btn.focus({ preventScroll: true });
+  }
+
+  hideScreen() {
+    this.screen.hidden = true;
+  }
+
+  showBanner(title, sub) {
+    this.bTitle.textContent = title;
+    this.bSub.textContent = sub;
+    this.banner.hidden = false;
+  }
+
+  hideBanner() {
+    this.banner.hidden = true;
+  }
+
+  setPaused(on) {
+    this.pauseBtn.disabled = on;
+  }
+
+  destroy() {
+    this.root.replaceChildren();
+  }
 }
-

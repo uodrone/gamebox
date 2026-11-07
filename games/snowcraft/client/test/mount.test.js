@@ -1,51 +1,83 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// Холст jsdom не рисует: подставляем «пустой» контекст, который принимает любые вызовы.
-function fakeCtx(canvas) {
-  const target = { canvas };
-  return new Proxy(target, {
-    get(t, k) {
-      if (k in t) return t[k];
-      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
-      return () => {};
-    },
-    set(t, k, v) { t[k] = v; return true; },
-  });
+/** Холст jsdom не рисует: подставляем «пустой» контекст, который принимает любые вызовы. */
+class FakeCanvasContext {
+  static create(canvas) {
+    return new Proxy({ canvas }, {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return FakeCanvasContext.gradient;
+        return FakeCanvasContext.noop;
+      },
+      set(t, k, v) { t[k] = v; return true; },
+    });
+  }
+
+  static noop() {}
+
+  static gradient() {
+    return { addColorStop: FakeCanvasContext.noop };
+  }
+
+  /** Подменяет HTMLCanvasElement.prototype.getContext (this — холст). */
+  static getContext() {
+    return FakeCanvasContext.create(this);
+  }
 }
 
-let frames = [];
-let now = 0;
-function pump(n, ms = 16.7) {
-  for (let i = 0; i < n; i++) {
-    now += ms;
-    const cbs = frames; frames = [];
-    cbs.forEach((cb) => cb(now));
+/** Ручной requestAnimationFrame: кадры прокручиваются тестом. */
+class FrameLoop {
+  static frames = [];
+  static now = 0;
+
+  static reset() {
+    FrameLoop.frames = [];
+    FrameLoop.now = 0;
+  }
+
+  static request(cb) {
+    FrameLoop.frames.push(cb);
+    return FrameLoop.frames.length;
+  }
+
+  static cancel() {
+    FrameLoop.frames = [];
+  }
+
+  static pump(n, ms = 16.7) {
+    for (let i = 0; i < n; i++) {
+      FrameLoop.now += ms;
+      const cbs = FrameLoop.frames;
+      FrameLoop.frames = [];
+      cbs.forEach((cb) => cb(FrameLoop.now));
+    }
+  }
+}
+
+class TestPage {
+  static async load() {
+    vi.resetModules();
+    return import('../src/index.js');
+  }
+
+  static pointer(canvas, type, x, y) {
+    canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, button: 0 }));
   }
 }
 
 beforeEach(() => {
   document.body.innerHTML = '';
-  frames = [];
-  now = 0;
-  HTMLCanvasElement.prototype.getContext = function () { return fakeCtx(this); };
-  globalThis.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  globalThis.cancelAnimationFrame = () => { frames = []; };
+  FrameLoop.reset();
+  HTMLCanvasElement.prototype.getContext = FakeCanvasContext.getContext;
+  globalThis.requestAnimationFrame = FrameLoop.request;
+  globalThis.cancelAnimationFrame = FrameLoop.cancel;
 });
-
-async function load() {
-  vi.resetModules();
-  return import('../src/index.js');
-}
-
-function pointer(canvas, type, x, y) {
-  canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, button: 0 }));
-}
 
 describe('подключение к странице', () => {
   it('автоматически подключается к элементу с data-snowcraft и показывает стартовый экран', async () => {
     document.body.innerHTML = '<div id="g" data-snowcraft></div>';
-    await load();
+    await TestPage.load();
     const host = document.getElementById('g');
     expect(host.shadowRoot).toBeTruthy();
     expect(host.shadowRoot.querySelector('.screen').hidden).toBe(false);
@@ -54,7 +86,7 @@ describe('подключение к странице', () => {
 
   it('мышь: игрок берёт мальчика, тянет, отпускает — снежок летит; игра не падает', async () => {
     document.body.innerHTML = '<div id="g" style="width:592px"></div>';
-    const { mount } = await load();
+    const { mount } = await TestPage.load();
     const host = document.getElementById('g');
     host.getBoundingClientRect = () => ({ left: 0, top: 0, width: 592, height: 320 });
     const game = mount(host, { seed: 5 });
@@ -62,31 +94,31 @@ describe('подключение к странице', () => {
     canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1184, height: 640 });
     host.shadowRoot.querySelector('.btn').click();
     expect(game.state).toBe('playing');
-    pump(5);
+    FrameLoop.pump(5);
     const boy = game.game.player[0];
-    pointer(canvas, 'pointerdown', boy.x, boy.y - 20);
-    pump(1); // ввод применяется в начале следующего тика
+    TestPage.pointer(canvas, 'pointerdown', boy.x, boy.y - 20);
+    FrameLoop.pump(1); // ввод применяется в начале следующего тика
     expect(boy.state).toBe('charging');
-    pump(40);
+    FrameLoop.pump(40);
     expect(boy.power).toBeGreaterThan(3);
-    pointer(canvas, 'pointermove', boy.x, boy.y - 60);
-    pointer(canvas, 'pointerup', boy.x, boy.y - 60);
-    pump(1);
+    TestPage.pointer(canvas, 'pointermove', boy.x, boy.y - 60);
+    TestPage.pointer(canvas, 'pointerup', boy.x, boy.y - 60);
+    FrameLoop.pump(1);
     expect(game.game.balls.some((b) => b.owner === 'p')).toBe(true);
-    pump(600);
+    FrameLoop.pump(600);
     expect(['playing', 'ending', 'over', 'banner']).toContain(game.state);
     game.destroy();
   });
 
   it('вне новогоднего сезона приветствия на экранах нет', async () => {
     document.body.innerHTML = '<div id="g"></div>';
-    const { mount } = await load();
+    const { mount } = await TestPage.load();
     const host = document.getElementById('g');
     const game = mount(host, { seed: 3, date: '2026-11-07' });
     expect(host.shadowRoot.querySelector('.greet')).toBeNull();
     host.shadowRoot.querySelector('.btn').click();
     game.game.player.forEach((p) => { p.state = 'dead'; });
-    pump(200);
+    FrameLoop.pump(200);
     expect(host.shadowRoot.querySelector('h1').textContent).toBe('Реванш уже ждёт!');
     expect(host.shadowRoot.querySelector('.greet')).toBeNull();
     game.destroy();
@@ -94,26 +126,26 @@ describe('подключение к странице', () => {
 
   it('пауза по кнопке и продолжение', async () => {
     document.body.innerHTML = '<div id="g"></div>';
-    const { mount } = await load();
+    const { mount } = await TestPage.load();
     const host = document.getElementById('g');
     const game = mount(host, { seed: 1 });
     host.shadowRoot.querySelector('.btn').click();
-    pump(3);
+    FrameLoop.pump(3);
     host.shadowRoot.querySelector('.ib').click();
     expect(game.state).toBe('paused');
     expect(host.shadowRoot.querySelector('h1').textContent).toBe('Пауза');
     const tickBefore = game.game.tick;
-    pump(30);
+    FrameLoop.pump(30);
     expect(game.game.tick).toBe(tickBefore);
     host.shadowRoot.querySelector('.btn').click();
     expect(game.state).toBe('playing');
-    pump(30);
+    FrameLoop.pump(30);
     expect(game.game.tick).toBeGreaterThan(tickBefore);
   });
 
   it('повторный mount возвращает тот же экземпляр, destroy очищает интерфейс', async () => {
     document.body.innerHTML = '<div id="g"></div>';
-    const { mount } = await load();
+    const { mount } = await TestPage.load();
     const host = document.getElementById('g');
     const a = mount(host);
     expect(mount(host)).toBe(a);
@@ -126,12 +158,12 @@ describe('подключение к странице', () => {
 
   it('полный проигрыш показывает экран «Поражение» и кнопку «Играть снова»', async () => {
     document.body.innerHTML = '<div id="g"></div>';
-    const { mount } = await load();
+    const { mount } = await TestPage.load();
     const host = document.getElementById('g');
     const game = mount(host, { seed: 3, date: '2027-01-03' });
     host.shadowRoot.querySelector('.btn').click();
     game.game.player.forEach((p) => { p.state = 'dead'; });
-    pump(200);
+    FrameLoop.pump(200);
     expect(game.state).toBe('over');
     expect(host.shadowRoot.querySelector('h1').textContent).toBe('Реванш уже ждёт!');
     expect(host.shadowRoot.querySelector('.greet').textContent).toBe('С Новым годом!');
