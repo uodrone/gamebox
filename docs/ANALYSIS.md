@@ -92,7 +92,7 @@ docs/                    этот документ
 | FR-3 быстрая игра, выход из очереди, таймаут 15 с → предложение соло | ✅ (без бота-дуэлянта) | `Matchmaking/QuickMatchQueue.cs` |
 | FR-4 серверная проверка соло повтором лога | ✅ | `SnowCraftModule.Verify`, `SoloResultService` |
 | FR-4 таблицы лидеров: раздельные по игре и режиму, топ N + позиция игрока, гости не попадают, после входа прогон отправляется заново | ✅ (вход — тестовый, до Identity) | `Features/Leaderboards`, `GET /api/v1/leaderboards/{game}/{mode}`, `leaderboard-view.ts` |
-| FR-4 PvP: итог фиксирует сервер, матчи с гостями на таблицу не влияют | ✅ (таблица по числу побед) | `MatchRecorder`, `PostgresStore.SaveMatchAsync` |
+| FR-4 PvP: итог фиксирует сервер, матчи с гостями на таблицу не влияют | ✅ (таблица по числу побед) | `MatchRecorder`, `MatchService` |
 | FR-5 heartbeat, переподключение в течение grace 30 с, победа по неявке | ✅ | `NetClient`, `Room.Housekeeping` |
 | 7.3 интерфейс игрового модуля | ✅ | `GameBox.Abstractions` |
 | 9 обёртка протокола с версией, лимиты размера/частоты, сервер не доверяет вводу | ✅ (JSON, не MessagePack) | `Gateway/*`, `SnowCraftDuelRoom.OnInput` |
