@@ -10,6 +10,7 @@ public static class ErrorCodes
     public const string BadOrigin = "bad_origin";
     public const string TooManyConnections = "too_many_connections";
     public const string RateLimited = "rate_limited";
+    public const string ProtocolOutdated = "protocol_outdated";
     public const string Replaced = "replaced";
     public const string TooManyRooms = "too_many_rooms";
     public const string Unauthorized = "unauthorized";

@@ -1,5 +1,7 @@
-// WebSocket-клиент комнаты: heartbeat (ping/pong) и автоматическое переподключение по билету
-// в течение grace-периода (FR-5). Сообщения раздаются обработчикам по типу.
+// WebSocket-клиент комнаты: протокол v2 (MessagePack в бинарных кадрах), heartbeat (ping/pong)
+// и автоматическое переподключение по билету в течение grace-периода (FR-5). Сообщения раздаются обработчикам по типу.
+import { MsgPackReader } from './msgpack-reader.js';
+import { MsgPackWriter } from './msgpack-writer.js';
 
 export class NetClient {
   static PING_MS = 5000;
@@ -40,6 +42,7 @@ export class NetClient {
   connect() {
     this.closedByUs = false;
     const ws = new this.WebSocketImpl(this.url);
+    ws.binaryType = 'arraybuffer';
     this.ws = ws;
     ws.onopen = () => {
       this.attempt = 0;
@@ -52,13 +55,16 @@ export class NetClient {
     ws.onerror = () => { /* за ним всегда следует close */ };
   }
 
+  /** Сообщение сервера: MessagePack-массив [тип, данные]; текстовые кадры протокол v2 не использует. */
   onMessage(raw) {
+    if (!(raw instanceof ArrayBuffer)) return;
     let msg;
-    try { msg = JSON.parse(raw); } catch (err) { return; }
-    if (!msg || typeof msg.t !== 'string') return;
-    if (msg.t === 'pong' && msg.d && typeof msg.d.n === 'number') this.rtt = Math.round(performance.now() - msg.d.n);
-    if (msg.t === 'end' || msg.t === 'bye') this.finished = true;
-    this.emit(msg.t, msg.d);
+    try { msg = MsgPackReader.decode(raw); } catch (err) { return; }
+    if (!Array.isArray(msg) || typeof msg[0] !== 'string') return;
+    const [t, d] = msg;
+    if (t === 'pong' && d && typeof d.n === 'number') this.rtt = Math.round(performance.now() - d.n);
+    if (t === 'end' || t === 'bye') this.finished = true;
+    this.emit(t, d);
   }
 
   onClose(e) {
@@ -68,7 +74,7 @@ export class NetClient {
       return;
     }
     // 4xx-подобные причины закрытия от сервера не лечатся переподключением
-    if (['replaced', 'room_closed', 'rate_limited', 'message_too_big'].includes(e.reason)) {
+    if (['replaced', 'room_closed', 'rate_limited', 'message_too_big', 'protocol_outdated'].includes(e.reason)) {
       this.finished = true;
       this.emit('gone', { code: e.reason });
       return;
@@ -85,7 +91,7 @@ export class NetClient {
   }
 
   send(t, d) {
-    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d === undefined ? { t } : { t, d }));
+    if (this.ws && this.ws.readyState === 1) this.ws.send(MsgPackWriter.encode(d === undefined ? [t] : [t, d]));
   }
 
   startPing() {

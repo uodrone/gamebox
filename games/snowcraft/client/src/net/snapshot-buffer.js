@@ -15,7 +15,7 @@ export class SnapshotBuffer {
     this.items = [];
   }
 
-  /** @param {ReturnType<import('./net-protocol.js').NetProtocol['decodeSnapshot']>} snap */
+  /** @param {ReturnType<import('./snapshot-decoder.js').SnapshotDecoder['decode']>} snap */
   push(snap, now) {
     const last = this.items[this.items.length - 1];
     if (last && snap.tick <= last.tick) {

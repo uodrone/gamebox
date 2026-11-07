@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
+using GameBox.Server.Features.Gateway.Services;
+using MessagePack;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -43,11 +44,11 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
     {
         private readonly List<JsonElement> _seen = [];
 
-        public async Task SendAsync(string t, object? d = null)
-        {
-            var json = JsonSerializer.Serialize(new { t, d });
-            await socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, CancellationToken.None);
-        }
+        /// <summary>Сообщение клиента в протоколе v2: MessagePack [тип, данные] в бинарном кадре.</summary>
+        public async Task SendAsync(string t, object? d = null) =>
+            await socket.SendAsync(Protocol.Encode(t, d), WebSocketMessageType.Binary, true, CancellationToken.None);
+
+        public WebSocket Socket => socket;
 
         public async Task<JsonElement> WaitForAsync(Func<JsonElement, bool> match, int timeoutMs = 8000)
         {
@@ -65,14 +66,18 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
                     ms.Write(buffer, 0, r.Count);
                 }
                 while (!r.EndOfMessage);
-                if (r.MessageType == WebSocketMessageType.Close) throw new InvalidOperationException("Сервер закрыл соединение");
-                var msg = JsonDocument.Parse(ms.ToArray()).RootElement.Clone();
+                if (r.MessageType == WebSocketMessageType.Close) throw new InvalidOperationException($"Сервер закрыл соединение: {socket.CloseStatusDescription}");
+                Assert.Equal(WebSocketMessageType.Binary, r.MessageType);
+                var msg = JsonDocument.Parse(MessagePackSerializer.ConvertToJson(ms.ToArray())).RootElement.Clone();
                 _seen.Add(msg);
                 if (match(msg)) return msg;
             }
         }
 
-        public static Func<JsonElement, bool> Type(string t) => m => m.GetProperty("t").GetString() == t;
+        /// <summary>Сообщение — массив [тип, данные].</summary>
+        public static Func<JsonElement, bool> Type(string t) => m => m[0].GetString() == t;
+
+        public static JsonElement Data(JsonElement m) => m[1];
 
         public ValueTask DisposeAsync()
         {
@@ -82,11 +87,11 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
         }
     }
 
-    private async Task<Ws> ConnectAsync(string ticket)
+    private async Task<Ws> ConnectAsync(string ticket, string version = "2")
     {
         var client = factory.Server.CreateWebSocketClient();
         client.ConfigureRequest = r => r.Headers.Origin = "http://localhost:5080";
-        var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, $"ws?ticket={Uri.EscapeDataString(ticket)}"), CancellationToken.None);
+        var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, $"ws?ticket={Uri.EscapeDataString(ticket)}&v={version}"), CancellationToken.None);
         return new Ws(socket);
     }
 
@@ -113,26 +118,49 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
 
         await using var wa = await ConnectAsync(room.Ticket);
         await using var wb = await ConnectAsync(join.Ticket);
+        var welcome = Ws.Data(await wa.WaitForAsync(Ws.Type("welcome")));
+        Assert.Equal(room.Code, welcome.GetProperty("room").GetString());
+        Assert.Equal(2, welcome.GetProperty("protocol").GetInt32());
         var hello = await wb.WaitForAsync(Ws.Type("hello"));
-        Assert.Equal("e", hello.GetProperty("d").GetProperty("side").GetString());
+        Assert.Equal("e", Ws.Data(hello).GetProperty("side").GetString());
 
-        await wa.SendAsync("ping", new { n = 1 });
-        await wa.WaitForAsync(Ws.Type("pong"));
+        await wa.SendAsync("ping", new { n = 1.5, rtt = 42 });
+        var pong = await wa.WaitForAsync(Ws.Type("pong"));
+        Assert.Equal(1.5, Ws.Data(pong).GetProperty("n").GetDouble());
         await wa.SendAsync("ready", true);
         await wb.SendAsync("ready", true);
         await wa.WaitForAsync(Ws.Type("start"), 7000);
-        var snap = await wa.WaitForAsync(Ws.Type("snap"));
-        Assert.Equal(3, snap.GetProperty("d").GetProperty("p").GetArrayLength());
+        // снапшот — позиционный массив; первый после подключения ключевой (с препятствиями), следующие — без них
+        var snap = Ws.Data(await wa.WaitForAsync(Ws.Type("snap")));
+        Assert.Equal(12, snap.GetArrayLength());
+        Assert.Equal(3, snap[7].GetArrayLength());
+        Assert.Equal(JsonValueKind.Array, snap[10].ValueKind);
+        var next = Ws.Data(await wa.WaitForAsync(m => Ws.Type("snap")(m) && Ws.Data(m)[0].GetInt32() > snap[0].GetInt32()));
+        Assert.Equal(JsonValueKind.Null, next[10].ValueKind);
 
         await wa.SendAsync("in", new[] { 0, 0, 900, 470 });
         await wa.SendAsync("in", new object[] { "мусор", 1 });
         await Task.Delay(300);
         await wa.SendAsync("in", new[] { 2, 0, 0, 0 });
-        await wa.WaitForAsync(m => Ws.Type("snap")(m) && m.GetProperty("d").GetProperty("ev").EnumerateArray().Any(e => e[0].GetString() == "throw"));
+        await wa.WaitForAsync(m => Ws.Type("snap")(m) && Ws.Data(m)[11].EnumerateArray().Any(e => e[0].GetString() == "throw"));
 
         await wb.SendAsync("leave");
         var end = await wa.WaitForAsync(Ws.Type("end"));
-        Assert.Equal(0, end.GetProperty("d").GetProperty("winnerSeat").GetInt32());
+        Assert.Equal(0, Ws.Data(end).GetProperty("winnerSeat").GetInt32());
+    }
+
+    [Fact]
+    public async Task Клиент_старой_версии_протокола_получает_понятный_отказ()
+    {
+        var http = factory.CreateClient();
+        var a = await GuestAsync(http);
+        var created = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", a.Token, new { game = "snowcraft", mode = "duel" }));
+        var room = (await created.Content.ReadFromJsonAsync<RoomTicket>())!;
+        await using var old = await ConnectAsync(room.Ticket, version: "1");
+        var buffer = new byte[256];
+        var result = await old.Socket.ReceiveAsync(buffer, new CancellationTokenSource(5000).Token);
+        Assert.Equal(WebSocketMessageType.Close, result.MessageType);
+        Assert.Equal("protocol_outdated", old.Socket.CloseStatusDescription);
     }
 
     [Fact]

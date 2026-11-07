@@ -2,6 +2,7 @@
 // Токен живёт только в памяти страницы: сторонние куки в iframe блокируются, хранилища не используем (ТЗ 5).
 
 import { GameBoxApiError } from './gamebox-api-error.js';
+import { NetProtocol } from './net-protocol.js';
 
 export class GameBoxApi {
   /**
@@ -16,9 +17,9 @@ export class GameBoxApi {
     this.auth = options.auth || null;
   }
 
-  /** Адрес WebSocket шлюза для билета. */
+  /** Адрес WebSocket шлюза для билета; v — версия протокола (сервер отклоняет устаревшие клиенты). */
   wsUrl(ticket) {
-    return `${this.baseUrl.replace(/^http/, 'ws')}/ws?ticket=${encodeURIComponent(ticket)}`;
+    return `${this.baseUrl.replace(/^http/, 'ws')}/ws?ticket=${encodeURIComponent(ticket)}&v=${NetProtocol.VERSION}`;
   }
 
   async request(method, path, body, { signal, auth = true } = {}) {

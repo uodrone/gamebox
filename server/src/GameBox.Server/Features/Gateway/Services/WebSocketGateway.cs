@@ -11,8 +11,8 @@ using Microsoft.Extensions.Options;
 namespace GameBox.Server.Features.Gateway.Services;
 
 /// <summary>
-/// Игровой трафик: клиент подключается к /ws?ticket=… Проверяются Origin, билет, лимиты соединений;
-/// дальше сообщения читаются с ограничением размера и частоты и передаются в очередь комнаты.
+/// Игровой трафик: клиент подключается к /ws?ticket=…&amp;v=2. Проверяются Origin, билет, версия протокола, лимиты соединений;
+/// дальше бинарные сообщения (MessagePack) читаются с ограничением размера и частоты и передаются в очередь комнаты.
 /// ping обрабатывается прямо здесь (heartbeat работает и в лобби).
 /// </summary>
 public sealed class WebSocketGateway(
@@ -59,6 +59,13 @@ public sealed class WebSocketGateway(
         try
         {
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
+            if (http.Request.Query["v"] != Protocol.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            {
+                // устаревший клиент (страница открыта до обновления): закрываем с понятной причиной, без переподключений
+                metrics.ConnectionRejected("protocol");
+                await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, ErrorCodes.ProtocolOutdated, CancellationToken.None);
+                return;
+            }
             var connection = new ClientConnection(socket, ip, logger, metrics);
             var writer = connection.RunWriterAsync(lifetime.ApplicationStopping);
             metrics.ConnectionOpened();
@@ -122,12 +129,12 @@ public sealed class WebSocketGateway(
                 if (!bucket.TryTake())
                 {
                     metrics.ConnectionDropped(ErrorCodes.RateLimited);
-                    connection.Send(Protocol.Encode("err", room.Code, new { code = ErrorCodes.RateLimited }));
+                    connection.Send(Protocol.Encode("err", new { code = ErrorCodes.RateLimited }));
                     await connection.CloseAsync(WebSocketCloseStatus.PolicyViolation, ErrorCodes.RateLimited);
                     return;
                 }
-                if (result.MessageType != WebSocketMessageType.Text) continue;
-                Dispatch(connection, room, seat, buffer.AsSpan(0, length), metrics);
+                if (result.MessageType != WebSocketMessageType.Binary) continue;
+                Dispatch(connection, room, seat, buffer.AsMemory(0, length), metrics);
             }
         }
         catch (OperationCanceledException)
@@ -144,40 +151,25 @@ public sealed class WebSocketGateway(
         }
     }
 
-    private static void Dispatch(ClientConnection connection, Room room, int seat, ReadOnlySpan<byte> json, GameBoxMetrics metrics)
+    private static void Dispatch(ClientConnection connection, Room room, int seat, ReadOnlyMemory<byte> message, GameBoxMetrics metrics)
     {
-        JsonDocument doc;
-        try
+        if (!Protocol.TryDecode(message, out var type, out var d)) return;
+        switch (type)
         {
-            var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = 8 });
-            doc = JsonDocument.ParseValue(ref reader);
-        }
-        catch (JsonException)
-        {
-            return;
-        }
-        using (doc)
-        {
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("t", out var t) || t.ValueKind != JsonValueKind.String) return;
-            root.TryGetProperty("d", out var d);
-            switch (t.GetString())
-            {
-                case "ping":
-                    // клиент сообщает измеренный им RTT в следующем ping
-                    if (d.ValueKind == JsonValueKind.Object && d.TryGetProperty("rtt", out var rtt) && rtt.TryGetDouble(out var ms)) metrics.ClientRtt(ms);
-                    connection.Send(Protocol.Encode("pong", room.Code, d.ValueKind == JsonValueKind.Undefined ? null : d.Clone()));
-                    break;
-                case "ready":
-                    room.Post(new RoomCommand.Ready(seat, connection, d.ValueKind != JsonValueKind.False));
-                    break;
-                case "in":
-                    room.Post(new RoomCommand.Input(seat, connection, d.Clone()));
-                    break;
-                case "leave":
-                    room.Post(new RoomCommand.Leave(seat, connection));
-                    break;
-            }
+            case "ping":
+                // клиент сообщает измеренный им RTT в следующем ping
+                if (d.ValueKind == JsonValueKind.Object && d.TryGetProperty("rtt", out var rtt) && rtt.TryGetDouble(out var ms)) metrics.ClientRtt(ms);
+                connection.Send(Protocol.Encode("pong", d.ValueKind == JsonValueKind.Undefined ? null : d));
+                break;
+            case "ready":
+                room.Post(new RoomCommand.Ready(seat, connection, d.ValueKind != JsonValueKind.False));
+                break;
+            case "in":
+                room.Post(new RoomCommand.Input(seat, connection, d));
+                break;
+            case "leave":
+                room.Post(new RoomCommand.Leave(seat, connection));
+                break;
         }
     }
 }

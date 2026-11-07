@@ -120,7 +120,7 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
     {
         var client = factory.Server.CreateWebSocketClient();
         client.ConfigureRequest = r => r.Headers.Origin = "http://localhost:5080";
-        var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, $"ws?ticket={Uri.EscapeDataString(ticket)}"), CancellationToken.None);
+        var socket = await client.ConnectAsync(new Uri(factory.Server.BaseAddress, $"ws?ticket={Uri.EscapeDataString(ticket)}&v=2"), CancellationToken.None);
         return new DuelFlowTests.Ws(socket);
     }
 }

@@ -11,7 +11,7 @@
 | `games/snowcraft/client` | Игра: соло (CDN-сборка без сети) и сетевая дуэль (сборка для платформы) | JavaScript (классы), Canvas 2D, Vitest |
 | `server` | GameBoxServer: шлюз WebSocket/HTTP, комнаты, быстрая игра, проверка соло-результатов; симуляция SnowCraft на C#. GameBox.Identity: аккаунты, гостевые токены, вход по почте и Google | .NET 10, ASP.NET Core, EF Core, OpenIddict, xUnit |
 | `frontend` | Оболочка платформы, страница игры, загрузчик встраивания `embed.js` | TypeScript, esbuild |
-| `shared/test-vectors` | Общие тестовые векторы симуляции (JS ↔ C#) | JSON |
+| `shared/test-vectors` | Общие тестовые векторы симуляции и протокола (JS ↔ C#) | JSON |
 | `deploy` | Docker Compose: разработка, внутренний контур, VPS; Caddy, rathole | Docker |
 | `tools/smoke` | Сквозные проверки на живых серверах: дуэль, Identity | Node.js 22+ |
 
@@ -71,7 +71,7 @@ dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username
 | `POST /api/v1/solo-results` | соло-прогон на проверку и в таблицу |
 | `GET /api/v1/leaderboards/{game}/{mode}?limit=10` | топ N и позиция текущего игрока |
 | `GET /health` | проверка живости (с БД) |
-| `/ws?ticket=…` | игровой трафик (WebSocket) |
+| `/ws?ticket=…&v=2` | игровой трафик (WebSocket, MessagePack — [docs/PROTOCOL.md](docs/PROTOCOL.md)) |
 
 ### Структура сервера
 
@@ -110,7 +110,7 @@ node tools/smoke/duel-smoke.mjs                # дуэль на запущен�
 node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход по коду с PKCE → токен в GameBox → сброс пароля → страница аккаунта
 ```
 
-Изменили симуляцию — перегенерируйте векторы (`npm run vectors` в `games/snowcraft/client`) и убедитесь, что C#-порт их проходит.
+Изменили кодирование протокола — перезапишите `shared/test-vectors/protocol` (см. [docs/PROTOCOL.md](docs/PROTOCOL.md)). Изменили симуляцию — перегенерируйте векторы (`npm run vectors` в `games/snowcraft/client`) и убедитесь, что C#-порт их проходит.
 
 ## Docker
 

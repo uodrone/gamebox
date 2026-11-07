@@ -109,11 +109,11 @@ public sealed class Room : IRoomContext
 
     /* ---------- IRoomContext (только из цикла комнаты) ---------- */
 
-    public void Broadcast(string type, object payload) => SendAll(Protocol.Encode(type, Code, payload));
+    public void Broadcast(string type, object payload) => SendAll(Protocol.Encode(type, payload));
 
     public void Send(int seat, string type, object payload)
     {
-        if (seat >= 0 && seat < _seats.Length) _seats[seat].Connection?.Send(Protocol.Encode(type, Code, payload));
+        if (seat >= 0 && seat < _seats.Length) _seats[seat].Connection?.Send(Protocol.Encode(type, payload));
     }
 
     public void Log(string message, params object?[] args)
@@ -212,7 +212,7 @@ public sealed class Room : IRoomContext
             player = _seats[seat].Player;
             if (player is null || Status is RoomStatus.Finished or RoomStatus.Closed)
             {
-                connection.Send(Protocol.Encode("err", Code, new { code = ErrorCodes.RoomClosed }));
+                connection.Send(Protocol.Encode("err", new { code = ErrorCodes.RoomClosed }));
                 _ = connection.CloseAsync(WebSocketCloseStatus.NormalClosure, ErrorCodes.RoomClosed);
                 return;
             }
@@ -222,13 +222,15 @@ public sealed class Room : IRoomContext
         }
         if (old is not null && !ReferenceEquals(old, connection))
         {
-            old.Send(Protocol.Encode("bye", Code, new { code = ErrorCodes.Replaced }));
+            old.Send(Protocol.Encode("bye", new { code = ErrorCodes.Replaced }));
             _ = old.CloseAsync(WebSocketCloseStatus.PolicyViolation, ErrorCodes.Replaced);
         }
         var reconnect = _seats[seat].Joined;
         _seats[seat].Joined = true;
-        connection.Send(Protocol.Encode("welcome", Code, new
+        connection.Send(Protocol.Encode("welcome", new
         {
+            room = Code,
+            protocol = Protocol.Version,
             seat,
             game = GameId,
             mode = Mode.Id,
@@ -238,6 +240,7 @@ public sealed class Room : IRoomContext
             graceSeconds = _options.ReconnectGraceSeconds,
         }));
         _game.OnJoin(player);
+        _game.RequestFullSnapshot(); // новый или вернувшийся игрок получает полное состояние (препятствия) в ближайшем снапшоте
         UpdateLobbyStatus();
         BroadcastLobby();
         if (Status == RoomStatus.Running) Send(seat, "start", new { tickRate = _module.Info.TickRate, snapshotEvery = _module.Info.SnapshotEvery, resumed = true });
@@ -389,7 +392,7 @@ public sealed class Room : IRoomContext
         if (Status == RoomStatus.Closed) return;
         SetStatus(RoomStatus.Closed);
         _inbox.Writer.TryComplete();
-        var bye = Protocol.Encode("bye", Code, new { code = reason });
+        var bye = Protocol.Encode("bye", new { code = reason });
         foreach (var s in _seats)
         {
             if (s.Connection is null) continue;

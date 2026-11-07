@@ -10,6 +10,7 @@ import { Sfx } from '../audio.js';
 import { GameUI } from '../ui.js';
 import { NetClient } from './net-client.js';
 import { NetProtocol } from './net-protocol.js';
+import { SnapshotDecoder } from './snapshot-decoder.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { DuelText } from './duel-text.js';
 
@@ -61,6 +62,7 @@ export class SnowCraftDuelGame {
     this.ui.setHud({ round: 1, score: '0 : 0', foes: 3, boys: [2, 2, 2] });
     this.ui.showScreen({ title: DuelText.connecting, lines: [], button: DuelText.toMenu, onClick: () => this.exit() });
 
+    this.snapshots = new SnapshotDecoder();
     this.net = new NetClient(this.opts.wsUrl, { graceMs: this.opts.graceSeconds * 1000, WebSocketImpl: this.opts.WebSocketImpl });
     this.bindNet();
     this.net.connect();
@@ -104,7 +106,7 @@ export class SnowCraftDuelGame {
         this.ui.hideBanner();
         this.emit('matchStart', { seat: this.seat, side: this.side });
       })
-      .on('snap', (d) => this.buffer.push(NetProtocol.decodeSnapshot(d), performance.now()))
+      .on('snap', (d) => this.buffer.push(this.snapshots.decode(d), performance.now()))
       .on('end', (d) => this.onEnd(d))
       .on('err', (d) => this.fail(d && d.code))
       .on('bye', (d) => { if (this.state !== 'over') this.fail(d && d.code); })

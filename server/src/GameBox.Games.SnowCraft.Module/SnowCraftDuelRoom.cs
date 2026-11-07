@@ -24,6 +24,7 @@ public sealed class SnowCraftDuelRoom(RoomOptions options, IRoomContext context,
     private int _pause;
     private int? _forfeitWinner;
     private MatchResult? _result;
+    private List<Obstacle>? _sentObstacles;
 
     public static Side SideOf(int seat) => seat == 0 ? Side.P : Side.E;
 
@@ -84,23 +85,38 @@ public sealed class SnowCraftDuelRoom(RoomOptions options, IRoomContext context,
         }
     }
 
+    /// <summary>Следующий снапшот повторит препятствия (игрок подключился или вернулся).</summary>
+    public void RequestFullSnapshot() => _sentObstacles = null;
+
+    /// <summary>
+    /// Снапшот — позиционный массив (формат описан в docs/PROTOCOL.md):
+    /// [tick, phase, round, roundTicks, winsP, winsE, winner, player[], enemies[], balls[], obstacles | null, events[]].
+    /// Препятствия меняются только в начале раунда, поэтому отправляются лишь в ключевых снапшотах.
+    /// </summary>
     public object GetSnapshot()
     {
         var events = _events.Count == 0 ? [] : _events.Select(e => new object[] { e.Type, SideCode(e.Side), e.X, e.Y, e.Value }).ToArray();
         _events.Clear();
-        return new
+        int[][]? obstacles = null;
+        if (!ReferenceEquals(_sentObstacles, _sim.Obstacles))
         {
-            tick = _sim.Tick,
-            ph = (int)_sim.Phase,
-            r = _sim.Round,
-            rt = _sim.RoundTicks,
-            w = new[] { _sim.WinsP, _sim.WinsE },
-            win = SideCode(_sim.Winner),
-            p = _sim.Player.Select(BoyRow).ToArray(),
-            e = _sim.Enemies.Select(BoyRow).ToArray(),
-            b = _sim.Balls.Select(b => new[] { b.Id, (int)b.Owner, b.X, b.Y }).ToArray(),
-            o = _sim.Obstacles.Select(o => new[] { (int)o.Kind, o.X, o.Y, o.Rx, o.Ry }).ToArray(),
-            ev = events,
+            _sentObstacles = _sim.Obstacles;
+            obstacles = _sim.Obstacles.Select(o => new[] { (int)o.Kind, o.X, o.Y, o.Rx, o.Ry }).ToArray();
+        }
+        return new object?[]
+        {
+            _sim.Tick,
+            (int)_sim.Phase,
+            _sim.Round,
+            _sim.RoundTicks,
+            _sim.WinsP,
+            _sim.WinsE,
+            SideCode(_sim.Winner),
+            _sim.Player.Select(BoyRow).ToArray(),
+            _sim.Enemies.Select(BoyRow).ToArray(),
+            _sim.Balls.Select(b => new[] { b.Id, (int)b.Owner, b.X, b.Y }).ToArray(),
+            obstacles,
+            events,
         };
     }
 

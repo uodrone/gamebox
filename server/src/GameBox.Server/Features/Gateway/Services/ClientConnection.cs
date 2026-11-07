@@ -52,7 +52,7 @@ public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger
         {
             await foreach (var message in _outbox.Reader.ReadAllAsync(linked.Token))
             {
-                await Socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, linked.Token);
+                await Socket.SendAsync(message, WebSocketMessageType.Binary, endOfMessage: true, linked.Token);
                 metrics?.BytesSent(message.Length);
             }
         }
