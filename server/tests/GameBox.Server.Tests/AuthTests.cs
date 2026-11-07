@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
-using GameBox.Server.Auth;
+using GameBox.Server.Shared.Options;
+using GameBox.Server.Shared.Security;
 using Microsoft.Extensions.Options;
 
 namespace GameBox.Server.Tests;

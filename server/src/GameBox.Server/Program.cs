@@ -1,18 +1,19 @@
-using System.Threading.RateLimiting;
-using GameBox.Abstractions;
-using GameBox.Games.SnowCraft.Module;
-using GameBox.Server;
-using GameBox.Server.Auth;
-using GameBox.Server.Gateway;
-using GameBox.Server.Games;
-using GameBox.Server.Leaderboards;
-using GameBox.Server.Matchmaking;
-using GameBox.Server.Persistence;
-using GameBox.Server.Rooms;
-using GameBox.Server.Web;
+using System.Diagnostics;
+using GameBox.Server.Features.Auth;
+using GameBox.Server.Features.Games;
+using GameBox.Server.Features.Gateway;
+using GameBox.Server.Features.Leaderboards;
+using GameBox.Server.Features.Matches;
+using GameBox.Server.Features.Matchmaking;
+using GameBox.Server.Features.Results;
+using GameBox.Server.Features.Rooms;
+using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Options;
+using GameBox.Server.Shared.Persistence;
+using GameBox.Server.Shared.Web;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
-using Npgsql;
 
 // Healthcheck контейнера: в образе aspnet нет curl, поэтому проверку делает сам сервер (dotnet GameBox.Server.dll --healthcheck).
 if (args.Contains("--healthcheck"))
@@ -20,14 +21,10 @@ if (args.Contains("--healthcheck"))
     using var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
     try
     {
-        var url = Environment.GetEnvironmentVariable("HEALTHCHECK_URL") ?? "http://localhost:8080/healthz";
+        var url = Environment.GetEnvironmentVariable("HEALTHCHECK_URL") ?? "http://localhost:8080/health";
         return (await probe.GetAsync(url)).IsSuccessStatusCode ? 0 : 1;
     }
-    catch (HttpRequestException)
-    {
-        return 1;
-    }
-    catch (TaskCanceledException)
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
     {
         return 1;
     }
@@ -39,38 +36,33 @@ builder.Services.AddOptions<GameBoxOptions>()
     .Bind(builder.Configuration.GetSection(GameBoxOptions.Section))
     .Validate(o => o.TokenSecret.Length >= 32, "GameBox:TokenSecret: не меньше 32 символов")
     .ValidateOnStart();
-
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<JwtSigner>();
-builder.Services.AddSingleton<NickFilter>();
-builder.Services.AddSingleton<PlayerAuth>();
-builder.Services.AddSingleton<TicketService>();
-builder.Services.AddSingleton<RoomRegistry>();
-builder.Services.AddSingleton<QuickMatchQueue>();
-builder.Services.AddSingleton<OriginPolicy>();
-builder.Services.AddSingleton<ConnectionLimiter>();
-builder.Services.AddSingleton<WebSocketGateway>();
-builder.Services.AddSingleton<GameCatalog>();
 
-// Хранилище: PostgreSQL при заданной строке подключения, иначе — в памяти (разработка без БД, тесты).
-var connectionString = builder.Configuration.GetConnectionString("GameBox");
-if (!string.IsNullOrWhiteSpace(connectionString))
-{
-    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
-    builder.Services.AddSingleton<IGameBoxStore, PostgresStore>();
-}
-else
-{
-    builder.Services.AddSingleton<IGameBoxStore, InMemoryStore>();
-}
-builder.Services.AddSingleton<MatchRecorder>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchRecorder>());
-builder.Services.AddSingleton<SoloResultService>();
+// Домены
+builder.Services
+    .AddGameBoxPersistence(builder.Configuration)
+    .AddAuthFeature()
+    .AddGamesFeature()
+    .AddRoomsFeature()
+    .AddMatchmakingFeature()
+    .AddGatewayFeature()
+    .AddLeaderboardsFeature()
+    .AddResultsFeature()
+    .AddMatchesFeature();
 
-// Игровые модули: доверенные, в процессе сервера (ТЗ 7.1). Новая игра — ещё одна строка.
-builder.Services.AddSingleton<IGameModule, SnowCraftModule>();
-
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
+// Веб: контроллеры, проверка входных DTO, единый формат ошибок
+builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())
+    .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
+    {
+        var problem = new ValidationProblemDetails(ctx.ModelState) { Status = StatusCodes.Status400BadRequest, Detail = "Проверьте поля запроса" };
+        problem.Extensions["code"] = ErrorCodes.ValidationFailed;
+        return new BadRequestObjectResult(problem);
+    });
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
+    ctx.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier);
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddOpenApi("v1");
+builder.Services.AddGameBoxRateLimits();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     // Реальный IP игрока приходит от прокси на VPS через туннель; доверяем только известным прокси (ТЗ 10).
@@ -79,19 +71,6 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     {
         if (System.Net.IPAddress.TryParse(proxy, out var ip)) o.KnownProxies.Add(ip);
     }
-});
-builder.Services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy(ApiEndpoints.JoinRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
-    o.AddPolicy(ApiEndpoints.AuthRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
-    o.AddPolicy(ApiEndpoints.ResultsRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {
@@ -102,19 +81,15 @@ builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServe
 
 var app = builder.Build();
 
-if (!string.IsNullOrWhiteSpace(connectionString))
-{
-    DatabaseMigrator.Migrate(connectionString, app.Logger, createDatabase: app.Environment.IsDevelopment());
-}
-else
-{
-    app.Logger.LogWarning("ConnectionStrings:GameBox не задана: таблицы лидеров и матчи хранятся в памяти до перезапуска");
-}
+await DatabaseMigrator.MigrateAsync(app.Services, app.Logger);
 
 app.UseForwardedHeaders();
+app.UseExceptionHandler();
 app.UseMiddleware<EmbedPolicyMiddleware>();
 app.UseCors();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
 
 // Статика Frontend — только для локальной разработки: в продакшене её раздаёт VPS/CDN, а не туннель (ТЗ 6, 10).
@@ -135,8 +110,11 @@ if (!string.IsNullOrEmpty(staticRoot))
     }
 }
 
-app.MapGameBoxApi();
-app.Map("/ws", (HttpContext http, WebSocketGateway gateway) => gateway.HandleAsync(http));
+app.MapOpenApi();
+app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "GameBox API v1"));
+app.MapControllers();
+app.MapGameBoxGateway();
+app.MapHealthChecks("/health");
 
 await app.RunAsync();
 return 0;

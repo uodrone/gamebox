@@ -30,29 +30,24 @@ jobs:
           path: games/snowcraft/client/dist
 
   server:
-    name: GameBoxServer (.NET 10 + PostgreSQL 15)
+    name: GameBoxServer (.NET 10 + PostgreSQL 15 через Testcontainers)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_PASSWORD: test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-    env:
-      GAMEBOX_TEST_PG: Host=localhost;Port=5432;Username=postgres;Password=test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: server/global.json
+      - name: Миграции EF Core соответствуют модели
+        run: |
+          cd server
+          dotnet tool restore
+          dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Server -s src/GameBox.Server
       - run: dotnet test server/GameBox.slnx -c Release --logger "console;verbosity=normal"
       - name: Тесты PostgreSQL действительно выполнялись
-        run: dotnet test server/GameBox.slnx -c Release --no-build --filter "FullyQualifiedName~PostgresStoreTests" --logger "trx;LogFileName=pg.trx" && ! grep -q 'outcome="NotExecuted"' server/tests/GameBox.Server.Tests/TestResults/pg.trx
+        run: |
+          dotnet test server/GameBox.slnx -c Release --no-build --filter "FullyQualifiedName~PostgresLeaderboardTests" --logger "trx;LogFileName=pg.trx"
+          grep -q 'outcome="Passed"' server/tests/GameBox.Server.Tests/TestResults/pg.trx
+          ! grep -q 'outcome="NotExecuted"' server/tests/GameBox.Server.Tests/TestResults/pg.trx
 
   frontend:
     name: Frontend (TypeScript)

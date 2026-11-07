@@ -38,9 +38,30 @@ cd server/src/GameBox.Server
 dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username=gamebox;Password=..."
 ```
 
-Схема создаётся миграциями DbUp при старте (`Persistence/Migrations`). Гости в таблицы не попадают; пока нет Identity, на сервере разработки работает тестовый вход аккаунтом по нику (форма на странице игры, `GameBox:DevAccounts`, только окружение Development).
+Схема — только миграциями EF Core (`server/src/GameBox.Server/Shared/Persistence/Migrations`), они применяются при старте. Новая миграция: `cd server && dotnet tool restore && dotnet tool run dotnet-ef migrations add <Имя> -p src/GameBox.Server -o Shared/Persistence/Migrations`. Гости в таблицы не попадают; пока нет Identity, на сервере разработки работает тестовый вход аккаунтом по нику (форма на странице игры, `GameBox:DevAccounts`, только окружение Development).
 
-API: `GET /api/leaderboards/snowcraft/solo?limit=10` и `…/duel` — топ N и позиция текущего игрока (с токеном).
+### API v1
+
+Документация OpenAPI: `/openapi/v1.json`, Swagger UI: `/swagger`. Ошибки — `ProblemDetails` с машинным кодом `code` и `traceId`; ошибки валидации — `400` с полями в `errors`.
+
+| Метод и путь | Назначение |
+| --- | --- |
+| `GET /api/v1/auth-methods` | способы входа |
+| `POST /api/v1/guest-sessions` | гостевой вход → токен (201) |
+| `POST /api/v1/dev-sessions` | тестовый вход аккаунтом (только Development) |
+| `GET /api/v1/games` | каталог игр |
+| `POST /api/v1/rooms` | создать комнату → код и билет (201, Location) |
+| `GET /api/v1/rooms/{code}` | статус комнаты |
+| `POST /api/v1/rooms/{code}/seats` | занять место по приглашению (201) |
+| `POST /api/v1/quick-matches` / `DELETE /api/v1/quick-matches/current` | быстрая игра / выйти из очереди |
+| `POST /api/v1/solo-results` | соло-прогон на проверку и в таблицу |
+| `GET /api/v1/leaderboards/{game}/{mode}?limit=10` | топ N и позиция текущего игрока |
+| `GET /health` | проверка живости (с БД) |
+| `/ws?ticket=…` | игровой трафик (WebSocket) |
+
+### Структура сервера
+
+Домены (`Features/<Домен>/`) с техническими слоями внутри: `Controllers`, `Services`, `Repositories`, `Entities`, `Dtos`, `Mappers`, `Validators`; домены — `Auth`, `Games`, `Rooms` (+ `Runtime` — цикл комнаты), `Matchmaking`, `Gateway`, `Leaderboards`, `Results`, `Matches`. Общее — в `Shared/`: `Persistence` (DbContext = Unit of Work, конфигурации, миграции), `Errors` (исключения и глобальный обработчик), `Security`, `Web`, `Options`. Каждый домен регистрирует зависимости своим `Add…Feature()`. Один тип — один файл.
 
 ## Проверки
 
@@ -48,7 +69,8 @@ API: `GET /api/leaderboards/snowcraft/solo?limit=10` и `…/duel` — топ N 
 cd games/snowcraft/client && npm test          # симуляция, дуэль, лог ввода, векторы, подключение к странице
 cd server && dotnet test GameBox.slnx          # C#-симуляция против векторов, проверка соло, JWT, таблицы, сквозной сценарий дуэли
 # тесты хранилища на настоящем PostgreSQL (иначе пропускаются):
-GAMEBOX_TEST_PG="Host=localhost;Username=postgres;Password=..." dotnet test server/GameBox.slnx
+# тесты PostgreSQL поднимают postgres:15 через Testcontainers (нужен Docker) или берут базу из GAMEBOX_TEST_PG;
+# без того и другого они пропускаются
 cd frontend && npm run typecheck               # строгий TypeScript
 node tools/smoke/duel-smoke.mjs                # дуэль на запущенном сервере
 ```

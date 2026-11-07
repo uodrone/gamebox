@@ -29,7 +29,3 @@ public interface IGameRoom
     /// <summary>Итог матча, когда он закончен; иначе null.</summary>
     MatchResult? GetResult();
 }
-
-/// <summary>Место игрока в комнате.</summary>
-/// <param name="Seat">Номер места, 0..Seats-1.</param>
-public sealed record PlayerSeat(int Seat, string PlayerId, string Nick, bool IsGuest);

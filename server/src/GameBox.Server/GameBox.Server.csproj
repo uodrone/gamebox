@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <Description>GameBoxServer: шлюз, комнаты, лобби и матчмейкинг, проверка результатов (модульный монолит).</Description>
+    <Description>GameBoxServer: шлюз, комнаты, лобби и матчмейкинг, проверка результатов, таблицы лидеров (модульный монолит).</Description>
+    <!-- XML-комментарии эндпоинтов и DTO попадают в OpenAPI; для остальных членов предупреждение CS1591 не включаем -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameBox.Abstractions\GameBox.Abstractions.csproj" />
@@ -10,10 +13,16 @@
     <InternalsVisibleTo Include="GameBox.Server.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Persistence\Migrations\*.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="dbup-postgresql" Version="7.0.1" />
-    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.14" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
   </ItemGroup>
 </Project>

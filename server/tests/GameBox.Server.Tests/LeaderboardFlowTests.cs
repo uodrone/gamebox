@@ -14,7 +14,7 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
 
     private async Task<Login> DevAccountAsync(HttpClient http, string nick)
     {
-        var res = await http.PostAsJsonAsync("/api/auth/dev-account", new { nick });
+        var res = await http.PostAsJsonAsync("/api/v1/dev-sessions", new { nick });
         res.EnsureSuccessStatusCode();
         return (await res.Content.ReadFromJsonAsync<Login>())!;
     }
@@ -46,19 +46,19 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
         var me = await DevAccountAsync(http, nick);
         Assert.False(me.IsGuest);
 
-        var res = await http.SendAsync(Authed(HttpMethod.Post, "/api/results/solo", me.Token, SoloBody(v)));
+        var res = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/solo-results", me.Token, SoloBody(v)));
         var r = await res.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(r.GetProperty("accepted").GetBoolean());
         Assert.True(r.GetProperty("stored").GetBoolean());
         Assert.True(r.GetProperty("rank").GetInt32() >= 1);
 
-        var board = await (await http.SendAsync(Authed(HttpMethod.Get, "/api/leaderboards/snowcraft/solo", me.Token)))
+        var board = await (await http.SendAsync(Authed(HttpMethod.Get, "/api/v1/leaderboards/snowcraft/solo", me.Token)))
             .Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(nick, board.GetProperty("me").GetProperty("nick").GetString());
         Assert.Contains(board.GetProperty("top").EnumerateArray(), row => row.GetProperty("isMe").GetBoolean());
 
-        var guest = await (await http.PostAsJsonAsync("/api/auth/guest", new { })).Content.ReadFromJsonAsync<Login>();
-        var g = await (await http.SendAsync(Authed(HttpMethod.Post, "/api/results/solo", guest!.Token, SoloBody(v))))
+        var guest = await (await http.PostAsJsonAsync("/api/v1/guest-sessions", new { })).Content.ReadFromJsonAsync<Login>();
+        var g = await (await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/solo-results", guest!.Token, SoloBody(v))))
             .Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(g.GetProperty("accepted").GetBoolean());
         Assert.False(g.GetProperty("stored").GetBoolean());
@@ -77,7 +77,7 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
     [Fact]
     public async Task Неизвестная_таблица_404()
     {
-        var res = await factory.CreateClient().GetAsync("/api/leaderboards/nope/solo");
+        var res = await factory.CreateClient().GetAsync("/api/v1/leaderboards/nope/solo");
         Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
     }
 
@@ -87,9 +87,9 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
         var http = factory.CreateClient();
         var a = await DevAccountAsync(http, $"Победитель{Random.Shared.Next(1000, 9999)}");
         var b = await DevAccountAsync(http, $"Ушедший{Random.Shared.Next(1000, 9999)}");
-        var room = (await (await http.SendAsync(Authed(HttpMethod.Post, "/api/rooms", a.Token, new { game = "snowcraft", mode = "duel" })))
+        var room = (await (await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", a.Token, new { game = "snowcraft", mode = "duel" })))
             .Content.ReadFromJsonAsync<RoomTicket>())!;
-        var join = (await (await http.SendAsync(Authed(HttpMethod.Post, $"/api/rooms/{room.Code}/join", b.Token)))
+        var join = (await (await http.SendAsync(Authed(HttpMethod.Post, $"/api/v1/rooms/{room.Code}/seats", b.Token)))
             .Content.ReadFromJsonAsync<RoomTicket>())!;
 
         await using var wa = await ConnectAsync(room.Ticket);
@@ -106,7 +106,7 @@ public sealed class LeaderboardFlowTests(DuelFlowTests.Factory factory) : IClass
         JsonElement me = default;
         for (var i = 0; i < 30; i++)
         {
-            var board = await (await http.SendAsync(Authed(HttpMethod.Get, "/api/leaderboards/snowcraft/duel?limit=100", a.Token)))
+            var board = await (await http.SendAsync(Authed(HttpMethod.Get, "/api/v1/leaderboards/snowcraft/duel?limit=100", a.Token)))
                 .Content.ReadFromJsonAsync<JsonElement>();
             me = board.GetProperty("me");
             if (me.ValueKind == JsonValueKind.Object) break;

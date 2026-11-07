@@ -23,11 +23,11 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
 
     private sealed record Guest(string Token, string PlayerId, string Nick);
     private sealed record RoomTicket(string Code, string Ticket, int Seat);
-    private sealed record Error(string Code, string Message);
+    private sealed record Error(string Code, string Detail, int Status);
 
     private async Task<Guest> GuestAsync(HttpClient http)
     {
-        var res = await http.PostAsJsonAsync("/api/auth/guest", new { nick = (string?)null });
+        var res = await http.PostAsJsonAsync("/api/v1/guest-sessions", new { nick = (string?)null });
         res.EnsureSuccessStatusCode();
         return (await res.Content.ReadFromJsonAsync<Guest>())!;
     }
@@ -97,17 +97,17 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
         var a = await GuestAsync(http);
         var b = await GuestAsync(http);
 
-        var created = await http.SendAsync(Authed(HttpMethod.Post, "/api/rooms", a.Token, new { game = "snowcraft", mode = "duel" }));
+        var created = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", a.Token, new { game = "snowcraft", mode = "duel" }));
         created.EnsureSuccessStatusCode();
         var room = (await created.Content.ReadFromJsonAsync<RoomTicket>())!;
         Assert.Equal(10, room.Code.Length);
 
-        var joined = await http.SendAsync(Authed(HttpMethod.Post, $"/api/rooms/{room.Code}/join", b.Token));
+        var joined = await http.SendAsync(Authed(HttpMethod.Post, $"/api/v1/rooms/{room.Code}/seats", b.Token));
         var join = (await joined.Content.ReadFromJsonAsync<RoomTicket>())!;
         Assert.Equal(1, join.Seat);
 
         var c = await GuestAsync(http);
-        var third = await http.SendAsync(Authed(HttpMethod.Post, $"/api/rooms/{room.Code}/join", c.Token));
+        var third = await http.SendAsync(Authed(HttpMethod.Post, $"/api/v1/rooms/{room.Code}/seats", c.Token));
         Assert.Equal(HttpStatusCode.Conflict, third.StatusCode);
         Assert.Equal("room_full", (await third.Content.ReadFromJsonAsync<Error>())!.Code);
 
@@ -139,13 +139,52 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
     public async Task Без_токена_и_с_плохим_кодом_понятные_ошибки()
     {
         var http = factory.CreateClient();
-        var noAuth = await http.PostAsJsonAsync("/api/rooms", new { game = "snowcraft", mode = "duel" });
+        var noAuth = await http.PostAsJsonAsync("/api/v1/rooms", new { game = "snowcraft", mode = "duel" });
         Assert.Equal(HttpStatusCode.Unauthorized, noAuth.StatusCode);
+        Assert.Equal("application/problem+json", noAuth.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("unauthorized", (await noAuth.Content.ReadFromJsonAsync<Error>())!.Code);
 
         var g = await GuestAsync(http);
-        var missing = await http.SendAsync(Authed(HttpMethod.Post, "/api/rooms/abcdefghjk/join", g.Token));
+        var missing = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms/abcdefghjk/seats", g.Token));
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        Assert.Equal("room_not_found", (await missing.Content.ReadFromJsonAsync<Error>())!.Code);
+        var problem = (await missing.Content.ReadFromJsonAsync<Error>())!;
+        Assert.Equal("room_not_found", problem.Code);
+        Assert.Equal(404, problem.Status);
+    }
+
+    [Fact]
+    public async Task Неверный_запрос_даёт_400_с_ошибками_по_полям()
+    {
+        var http = factory.CreateClient();
+        var g = await GuestAsync(http);
+        var bad = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", g.Token, new { game = "Snow Craft!", mode = "" }));
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var body = await bad.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("validation_failed", body.GetProperty("code").GetString());
+        Assert.True(body.GetProperty("errors").TryGetProperty("game", out _));
+        Assert.True(body.GetProperty("errors").TryGetProperty("mode", out _));
+    }
+
+    [Fact]
+    public async Task Создание_комнаты_возвращает_201_и_Location()
+    {
+        var http = factory.CreateClient();
+        var g = await GuestAsync(http);
+        var res = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", g.Token, new { game = "snowcraft", mode = "duel" }));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var room = await http.GetFromJsonAsync<JsonElement>(res.Headers.Location!);
+        Assert.Equal("waiting", room.GetProperty("status").GetString());
+        Assert.Equal(1, room.GetProperty("seatsTaken").GetInt32());
+    }
+
+    [Fact]
+    public async Task OpenApi_и_health_доступны()
+    {
+        var http = factory.CreateClient();
+        var doc = await http.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        Assert.True(doc.GetProperty("paths").TryGetProperty("/api/v1/rooms", out _));
+        Assert.True(doc.GetProperty("paths").TryGetProperty("/api/v1/leaderboards/{game}/{mode}", out _));
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health")).StatusCode);
     }
 
     [Fact]
@@ -162,9 +201,9 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
         var http = factory.CreateClient();
         var a = await GuestAsync(http);
         var b = await GuestAsync(http);
-        var first = http.SendAsync(Authed(HttpMethod.Post, "/api/match/quick", a.Token, new { game = "snowcraft", mode = "duel" }));
+        var first = http.SendAsync(Authed(HttpMethod.Post, "/api/v1/quick-matches", a.Token, new { game = "snowcraft", mode = "duel" }));
         await Task.Delay(200);
-        var second = await http.SendAsync(Authed(HttpMethod.Post, "/api/match/quick", b.Token, new { game = "snowcraft", mode = "duel" }));
+        var second = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/quick-matches", b.Token, new { game = "snowcraft", mode = "duel" }));
         var rb = await second.Content.ReadFromJsonAsync<JsonElement>();
         var ra = await (await first).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("matched", ra.GetProperty("status").GetString());

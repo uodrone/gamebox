@@ -70,17 +70,17 @@ class SmokeClient {
 class DuelSmoke {
   static async run(base) {
     const api = new Api(base);
-    const a = await api.post('/api/auth/guest', { nick: 'Алиса' });
-    const b = await api.post('/api/auth/guest', {});
+    const a = await api.post('/api/v1/guest-sessions', { nick: 'Алиса' });
+    const b = await api.post('/api/v1/guest-sessions', {});
     console.log(`гости: ${a.nick}, ${b.nick}`);
 
-    const room = await api.post('/api/rooms', { game: 'snowcraft', mode: 'duel' }, a.token);
+    const room = await api.post('/api/v1/rooms', { game: 'snowcraft', mode: 'duel' }, a.token);
     console.log(`комната ${room.code}, место ${room.seat}`);
-    const join = await api.post(`/api/rooms/${room.code}/join`, {}, b.token);
+    const join = await api.post(`/api/v1/rooms/${room.code}/seats`, {}, b.token);
     console.log(`второй игрок: место ${join.seat}`);
 
     let third = null;
-    try { await api.post(`/api/rooms/${room.code}/join`, {}, (await api.post('/api/auth/guest', {})).token); } catch (e) { third = e.message; }
+    try { await api.post(`/api/v1/rooms/${room.code}/seats`, {}, (await api.post('/api/v1/guest-sessions', {})).token); } catch (e) { third = e.message; }
     DuelSmoke.check(third && third.includes('room_full'), 'третий игрок получает room_full');
 
     const ca = new SmokeClient('A', base, room.ticket);

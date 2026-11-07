@@ -28,15 +28,15 @@ export class GameBoxApi {
       if (err && err.name === 'AbortError') throw err;
       throw new GameBoxApiError(0, 'network', 'Нет соединения с сервером');
     }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new GameBoxApiError(res.status, data.code || `http_${res.status}`, data.message);
+    const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    if (!res.ok) throw new GameBoxApiError(res.status, data.code || `http_${res.status}`, data.detail || data.title);
     return data;
   }
 
   /** Гостевой вход: токен выдаётся сразу, без регистрации. */
   async ensureGuest() {
     if (this.token && this.player && Date.parse(this.player.expiresAt) - Date.now() > 60_000) return this.player;
-    const r = await this.request('POST', '/api/auth/guest', { nick: this.nick }, { auth: false });
+    const r = await this.request('POST', '/api/v1/guest-sessions', { nick: this.nick }, { auth: false });
     this.token = r.token;
     this.player = r;
     return r;
@@ -44,12 +44,12 @@ export class GameBoxApi {
 
   /** Какие способы входа доступны (devAccount — только на сервере разработки). */
   async authMethods() {
-    return this.request('GET', '/api/auth/methods', undefined, { auth: false }).catch(() => ({ guest: true, devAccount: false }));
+    return this.request('GET', '/api/v1/auth-methods', undefined, { auth: false }).catch(() => ({ guest: true, devAccount: false }));
   }
 
   /** Тестовый вход аккаунтом по нику (до появления Identity; только на сервере разработки). */
   async devLogin(nick) {
-    const r = await this.request('POST', '/api/auth/dev-account', { nick }, { auth: false });
+    const r = await this.request('POST', '/api/v1/dev-sessions', { nick }, { auth: false });
     this.token = r.token;
     this.player = r;
     return r;
@@ -61,34 +61,34 @@ export class GameBoxApi {
 
   /** Таблица лидеров: топ N и позиция текущего игрока. */
   async leaderboard(game, mode, limit = 10) {
-    return this.request('GET', `/api/leaderboards/${encodeURIComponent(game)}/${encodeURIComponent(mode)}?limit=${limit | 0}`);
+    return this.request('GET', `/api/v1/leaderboards/${encodeURIComponent(game)}/${encodeURIComponent(mode)}?limit=${limit | 0}`);
   }
 
   async createRoom(game, mode) {
     await this.ensureGuest();
-    return this.request('POST', '/api/rooms', { game, mode });
+    return this.request('POST', '/api/v1/rooms', { game, mode });
   }
 
   async joinRoom(code) {
     await this.ensureGuest();
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/join`, {});
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/seats`, {});
   }
 
   /** Встать в очередь; ответ приходит, когда соперник найден или истекло время ожидания. */
   async quickMatch(game, mode, signal) {
     await this.ensureGuest();
-    return this.request('POST', '/api/match/quick', { game, mode }, { signal });
+    return this.request('POST', '/api/v1/quick-matches', { game, mode }, { signal });
   }
 
   async cancelQuickMatch() {
     if (!this.token) return null;
-    return this.request('DELETE', '/api/match/quick').catch(() => null);
+    return this.request('DELETE', '/api/v1/quick-matches/current').catch(() => null);
   }
 
   /** Отправить соло-прогон (seed + лог ввода) на серверную проверку. */
   async submitSolo(run) {
     await this.ensureGuest();
-    return this.request('POST', '/api/results/solo', {
+    return this.request('POST', '/api/v1/solo-results', {
       game: run.game, seed: run.seed, endTick: run.endTick, log: run.log, score: run.score, version: run.version,
     });
   }
