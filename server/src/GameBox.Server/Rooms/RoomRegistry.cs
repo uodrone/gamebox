@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using GameBox.Abstractions;
 using GameBox.Server.Auth;
+using GameBox.Server.Leaderboards;
+using GameBox.Server.Persistence;
 using Microsoft.Extensions.Options;
 
 namespace GameBox.Server.Rooms;
@@ -11,7 +13,8 @@ public sealed class RoomRegistry(
     IOptions<GameBoxOptions> options,
     ILoggerFactory loggers,
     TimeProvider time,
-    IHostApplicationLifetime lifetime)
+    IHostApplicationLifetime lifetime,
+    MatchRecorder recorder)
 {
     public const int CodeLength = 10;
     private const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -36,6 +39,18 @@ public sealed class RoomRegistry(
             var code = NewCode();
             var room = new Room(code, module, mode, owner, seed, options.Value, loggers.CreateLogger<Room>(), time);
             if (!_rooms.TryAdd(code, room)) continue;
+            room.Finished += (r, result) => recorder.Enqueue(new MatchRecord(
+                Guid.CreateVersion7(),
+                r.GameId,
+                r.Mode.Id,
+                options.Value.Season,
+                r.Code,
+                result.WinnerSeat,
+                result.Scores,
+                result.Ticks,
+                result.GameVersion,
+                r.SeatedPlayers().Select(p => new MatchPlayer(p.Seat, p.PlayerId, p.Nick, p.IsGuest)).ToArray(),
+                time.GetUtcNow()));
             _ = Task.Run(async () =>
             {
                 await room.RunAsync(lifetime.ApplicationStopping);

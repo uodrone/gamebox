@@ -95,6 +95,15 @@ public sealed class Room : IRoomContext
         }
     }
 
+    /// <summary>Игроки на местах (для записи матча).</summary>
+    public IReadOnlyList<PlayerSeat> SeatedPlayers()
+    {
+        lock (_seatLock)
+        {
+            return _seats.Select(s => s.Player).OfType<PlayerSeat>().ToArray();
+        }
+    }
+
     public bool IsSeatOf(int seat, string playerId)
     {
         lock (_seatLock)

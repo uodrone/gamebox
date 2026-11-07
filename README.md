@@ -29,11 +29,26 @@ cd server/src/GameBox.Server && dotnet run
 
 Дуэль на одной машине: нажмите «Пригласить друга» и откройте ссылку в другой вкладке (у каждой вкладки свой гостевой игрок).
 
+### База данных и таблицы лидеров
+
+Без строки подключения сервер хранит таблицы в памяти (до перезапуска). С PostgreSQL 15:
+
+```bash
+cd server/src/GameBox.Server
+dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username=gamebox;Password=..."
+```
+
+Схема создаётся миграциями DbUp при старте (`Persistence/Migrations`). Гости в таблицы не попадают; пока нет Identity, на сервере разработки работает тестовый вход аккаунтом по нику (форма на странице игры, `GameBox:DevAccounts`, только окружение Development).
+
+API: `GET /api/leaderboards/snowcraft/solo?limit=10` и `…/duel` — топ N и позиция текущего игрока (с токеном).
+
 ## Проверки
 
 ```bash
 cd games/snowcraft/client && npm test          # симуляция, дуэль, лог ввода, векторы, подключение к странице
-cd server && dotnet test GameBox.slnx          # C#-симуляция против векторов, проверка соло, JWT, сквозной сценарий дуэли
+cd server && dotnet test GameBox.slnx          # C#-симуляция против векторов, проверка соло, JWT, таблицы, сквозной сценарий дуэли
+# тесты хранилища на настоящем PostgreSQL (иначе пропускаются):
+GAMEBOX_TEST_PG="Host=localhost;Username=postgres;Password=..." dotnet test server/GameBox.slnx
 cd frontend && npm run typecheck               # строгий TypeScript
 node tools/smoke/duel-smoke.mjs                # дуэль на запущенном сервере
 ```

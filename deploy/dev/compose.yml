@@ -22,6 +22,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       GameBox__TokenSecret: dev-only-secret-change-me-0123456789abcdef
       GameBox__AllowedOrigins__0: http://localhost:8081
+      GameBox__DevAccounts: "true"
+      ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=dev-gamebox
+    depends_on: [postgres]
     ports: ["8080:8080"]
 
   frontend:

@@ -23,6 +23,15 @@ public sealed class GameBoxOptions
     /// <summary>Каталог со статикой Frontend для локальной разработки (в продакшене статика на VPS/CDN).</summary>
     public string? StaticRoot { get; set; }
 
+    /// <summary>Текущий сезон таблиц лидеров.</summary>
+    public string Season { get; set; } = "s1";
+
+    /// <summary>
+    /// Тестовый вход «как аккаунт» без Identity (POST /api/auth/dev-account). Только для разработки:
+    /// включается лишь в окружении Development, чтобы проверять таблицы лидеров до этапа 3.
+    /// </summary>
+    public bool DevAccounts { get; set; }
+
     public int GuestTokenMinutes { get; set; } = 15;
     public int RoomTtlSeconds { get; set; } = 600;
     public int ReconnectGraceSeconds { get; set; } = 30;

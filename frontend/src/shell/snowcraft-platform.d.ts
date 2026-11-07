@@ -26,6 +26,24 @@ export interface GuestPlayer {
   playerId: string;
   nick: string;
   expiresAt: string;
+  isGuest?: boolean;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  nick: string;
+  value: number;
+  achievedAt: string;
+  isMe: boolean;
+}
+
+export interface LeaderboardResponse {
+  game: string;
+  mode: string;
+  season: string;
+  total: number;
+  top: LeaderboardRow[];
+  me: LeaderboardRow | null;
 }
 
 export interface RoomTicket {
@@ -45,8 +63,11 @@ export interface QuickMatchResponse {
 export interface SoloResultResponse {
   accepted: boolean;
   stored: boolean;
+  improved: boolean;
   score: number;
   round: number;
+  best: number | null;
+  rank: number | null;
   reason: string | null;
 }
 
@@ -54,7 +75,11 @@ export interface GameBoxApi {
   token: string | null;
   player: GuestPlayer | null;
   wsUrl(ticket: string): string;
+  readonly isGuest: boolean;
   ensureGuest(): Promise<GuestPlayer>;
+  authMethods(): Promise<{ guest: boolean; devAccount: boolean }>;
+  devLogin(nick: string): Promise<GuestPlayer>;
+  leaderboard(game: string, mode: string, limit?: number): Promise<LeaderboardResponse>;
   createRoom(game: string, mode: string): Promise<RoomTicket>;
   joinRoom(code: string): Promise<RoomTicket>;
   quickMatch(game: string, mode: string, signal?: AbortSignal): Promise<QuickMatchResponse>;

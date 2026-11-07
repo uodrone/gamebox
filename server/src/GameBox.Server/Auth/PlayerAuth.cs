@@ -31,6 +31,23 @@ public sealed class PlayerAuth(JwtSigner signer, IOptions<GameBoxOptions> option
         return (token, player, signer.Now.Add(lifetime));
     }
 
+    /// <summary>
+    /// Тестовый аккаунт для разработки: один и тот же ник даёт один и тот же player_id.
+    /// Заменяется входом через Identity Server на этапе 3.
+    /// </summary>
+    public (string Token, PlayerIdentity Player, DateTimeOffset Expires)? IssueDevAccount(string? requestedNick)
+    {
+        if (nicks.Clean(requestedNick) is not { } nick) return null;
+        var id = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(nick.ToLowerInvariant())))[..24];
+        var player = new PlayerIdentity($"dev:{id}", nick, IsGuest: false);
+        var lifetime = TimeSpan.FromMinutes(options.Value.GuestTokenMinutes);
+        var token = signer.Issue(
+            new JsonObject { ["sub"] = player.PlayerId, ["name"] = nick, ["typ"] = "account" },
+            options.Value.Audience,
+            lifetime);
+        return (token, player, signer.Now.Add(lifetime));
+    }
+
     public PlayerIdentity? FromRequest(HttpRequest request)
     {
         var header = request.Headers.Authorization.ToString();

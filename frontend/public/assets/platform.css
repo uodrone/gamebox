@@ -68,3 +68,27 @@ button { font: inherit; color: inherit; }
 .invite button { padding: 8px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
 .game { width: 100%; touch-action: none; }
 .result { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+
+/* ---------- вход и таблица лидеров ---------- */
+.muted { color: var(--muted); font-weight: normal; }
+.login { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; }
+.login label { display: block; font-size: 14px; margin-bottom: 8px; }
+.login-row { display: flex; gap: 8px; }
+.login-row input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 15px; }
+.login-row button { padding: 8px 16px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.leaderboard { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; }
+.lb-title { margin: 0 0 10px; font-size: 18px; }
+.lb-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.lb-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-size: 14px; }
+.lb-tab[aria-selected="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.lb-body[aria-busy="true"] { opacity: 0.6; }
+.lb-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.lb-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.lb-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.lb-table tr:last-child td { border-bottom: 0; }
+.lb-rank { width: 3em; color: var(--muted); }
+.lb-value { text-align: right; width: 6em; font-weight: 600; }
+.lb-table th:last-child { text-align: right; }
+.lb-table tr.is-me td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.lb-me, .lb-hint, .lb-empty { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.result { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }

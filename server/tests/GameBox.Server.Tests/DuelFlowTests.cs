@@ -39,7 +39,7 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
         return req;
     }
 
-    private sealed class Ws(WebSocket socket) : IAsyncDisposable
+    internal sealed class Ws(WebSocket socket) : IAsyncDisposable
     {
         private readonly List<JsonElement> _seen = [];
 

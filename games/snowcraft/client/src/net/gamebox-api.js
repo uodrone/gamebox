@@ -48,6 +48,28 @@ export class GameBoxApi {
     return r;
   }
 
+  /** Какие способы входа доступны (devAccount — только на сервере разработки). */
+  async authMethods() {
+    return this.request('GET', '/api/auth/methods', undefined, { auth: false }).catch(() => ({ guest: true, devAccount: false }));
+  }
+
+  /** Тестовый вход аккаунтом по нику (до появления Identity; только на сервере разработки). */
+  async devLogin(nick) {
+    const r = await this.request('POST', '/api/auth/dev-account', { nick }, { auth: false });
+    this.token = r.token;
+    this.player = r;
+    return r;
+  }
+
+  get isGuest() {
+    return !this.player || this.player.isGuest !== false;
+  }
+
+  /** Таблица лидеров: топ N и позиция текущего игрока. */
+  async leaderboard(game, mode, limit = 10) {
+    return this.request('GET', `/api/leaderboards/${encodeURIComponent(game)}/${encodeURIComponent(mode)}?limit=${limit | 0}`);
+  }
+
   async createRoom(game, mode) {
     await this.ensureGuest();
     return this.request('POST', '/api/rooms', { game, mode });

@@ -3,8 +3,9 @@
 import { GameBoxMessages } from '../shared/messages';
 import { GuestSession } from './guest-session';
 import { HostBridge } from './host-bridge';
+import { LeaderboardView } from './leaderboard-view';
 import type {
-  GameBoxApi, GameBoxApiErrorLike, GameEvent, GameInstance, RoomTicket, SnowCraftPlatformGlobal, SoloRun,
+  GameBoxApi, GameBoxApiErrorLike, GameEvent, GameInstance, RoomTicket, SnowCraftPlatformGlobal, SoloResultResponse, SoloRun,
 } from './snowcraft-platform';
 
 class PageText {
@@ -15,9 +16,13 @@ class PageText {
   static readonly inviteHint = 'Отправьте ссылку другу. Комната ждёт 10 минут.';
   static readonly copied = 'Ссылка скопирована';
   static readonly verifying = (score: number) => `Ваш результат: ${score}. Проверяем на сервере…`;
-  static readonly verifiedGuest = (score: number) =>
-    `Сервер подтвердил результат: ${score}. Войдите в аккаунт, чтобы сохранить его в таблице лидеров (вход появится на следующем этапе).`;
-  static readonly verifiedStored = (score: number) => `Результат ${score} подтверждён и сохранён.`;
+  static readonly verifiedGuest = (score: number) => `Сервер подтвердил результат: ${score}. Результаты гостей в таблицу не попадают.`;
+  static readonly verifiedStored = (r: SoloResultResponse) =>
+    r.improved
+      ? `Новый рекорд: ${r.score}! Вы на ${r.rank}-м месте в таблице.`
+      : `Результат ${r.score} подтверждён. Ваш рекорд — ${r.best} (${r.rank}-е место).`;
+  static readonly loginFailed = 'Не удалось войти: проверьте ник (2–24 символа).';
+  static readonly loggedIn = (nick: string) => `Вы вошли как ${nick}.`;
   static readonly rejected = (reason: string) => `Сервер не подтвердил результат (${reason}).`;
   static readonly offline = 'Сервер недоступен: можно играть с компьютером.';
 }
@@ -32,6 +37,9 @@ export class SnowCraftPage {
   private current: GameInstance | null = null;
   private quickAbort: AbortController | null = null;
   private lastRun: SoloRun | null = null;
+  private unsavedRun: SoloRun | null = null;
+  private devAccounts = false;
+  private readonly board: LeaderboardView;
 
   private readonly el = {
     app: SnowCraftPage.$('#app'),
@@ -48,7 +56,12 @@ export class SnowCraftPage {
     cancel: SnowCraftPage.$<HTMLButtonElement>('#btn-cancel'),
     back: SnowCraftPage.$<HTMLButtonElement>('#btn-back'),
     result: SnowCraftPage.$('#result'),
+    resultText: SnowCraftPage.$('#result-text'),
+    save: SnowCraftPage.$<HTMLButtonElement>('#btn-save'),
     nick: SnowCraftPage.$('#nick'),
+    login: SnowCraftPage.$<HTMLFormElement>('#login'),
+    loginNick: SnowCraftPage.$<HTMLInputElement>('#login-nick'),
+    leaderboard: SnowCraftPage.$('#leaderboard'),
   };
 
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
@@ -61,6 +74,7 @@ export class SnowCraftPage {
     }
     document.documentElement.dataset.theme = this.params.get('theme') === 'dark' ? 'dark' : 'light';
     document.documentElement.classList.toggle('embedded', this.bridge.embedded);
+    this.board = new LeaderboardView(this.el.leaderboard, this.api, SnowCraftPage.GAME);
   }
 
   static $<T extends HTMLElement = HTMLElement>(selector: string): T {
@@ -81,7 +95,17 @@ export class SnowCraftPage {
     });
     this.bridge.watchHeight(this.el.app);
     this.bridge.send({ type: 'ready', game: SnowCraftPage.GAME });
+    this.el.save.addEventListener('click', () => this.offerLogin());
+    this.el.login.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.login(this.el.loginNick.value);
+    });
     this.showNick();
+    this.board.show('solo');
+    void this.api.authMethods().then((m) => {
+      this.devAccounts = Boolean(m.devAccount);
+      this.updateLogin();
+    });
 
     const room = this.params.get('room');
     if (GameBoxMessages.isRoomCode(room)) void this.joinFriend(room);
@@ -176,12 +200,48 @@ export class SnowCraftPage {
     try {
       const r = await this.api.submitSolo(run);
       this.afterGuest();
-      if (!r.accepted) this.showResult(PageText.rejected(r.reason ?? 'unknown'));
-      else this.showResult(r.stored ? PageText.verifiedStored(r.score) : PageText.verifiedGuest(r.score));
+      if (!r.accepted) {
+        this.showResult(PageText.rejected(r.reason ?? 'unknown'));
+      } else if (r.stored) {
+        this.unsavedRun = null;
+        this.showResult(PageText.verifiedStored(r));
+        void this.board.refresh();
+      } else {
+        // Гость: прогон остаётся в памяти страницы и отправляется заново после входа (FR-4).
+        this.unsavedRun = run;
+        this.showResult(PageText.verifiedGuest(r.score), this.devAccounts);
+      }
       this.bridge.send({ type: 'result', mode: 'solo', score: r.score, round: r.round, verified: r.accepted });
     } catch {
       this.showResult(PageText.offline);
     }
+  }
+
+  /* ---------- вход ---------- */
+
+  private offerLogin(): void {
+    this.el.login.hidden = false;
+    this.el.loginNick.focus();
+    this.el.login.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Тестовый вход аккаунтом; после входа несохранённый соло-прогон отправляется от имени аккаунта. */
+  private async login(nick: string): Promise<void> {
+    try {
+      const p = await this.api.devLogin(nick.trim());
+      this.session.player = p;
+      this.showNick();
+      this.updateLogin();
+      this.el.status.textContent = PageText.loggedIn(p.nick);
+      void this.board.refresh();
+      if (this.unsavedRun) await this.verifySolo(this.unsavedRun);
+    } catch {
+      this.el.status.textContent = PageText.loginFailed;
+    }
+  }
+
+  private updateLogin(): void {
+    this.el.login.hidden = !this.devAccounts || !this.api.isGuest;
   }
 
   private onDuelEvent(e: GameEvent): void {
@@ -190,6 +250,7 @@ export class SnowCraftPage {
       this.bridge.send({ type: 'matchStart', mode: 'duel' });
     } else if (e.type === 'matchEnd') {
       this.bridge.send({ type: 'matchEnd', mode: 'duel', won: Boolean(e.won), draw: Boolean(e.draw) });
+      window.setTimeout(() => void this.board.refresh(), 1500); // матч записывается в фоне
     } else if (e.type === 'exit') {
       this.toMenu();
     }
@@ -201,6 +262,8 @@ export class SnowCraftPage {
     this.unmount();
     this.el.menu.hidden = true;
     this.el.stage.hidden = false;
+    this.el.leaderboard.hidden = true;
+    this.el.login.hidden = true;
     this.showResult('');
     this.current = create();
   }
@@ -216,6 +279,9 @@ export class SnowCraftPage {
     this.el.stage.hidden = true;
     this.el.menu.hidden = false;
     this.el.invite.hidden = true;
+    this.el.leaderboard.hidden = false;
+    this.updateLogin();
+    void this.board.refresh();
     this.setBusy(false, this.el.status.textContent ?? '');
   }
 
@@ -224,8 +290,9 @@ export class SnowCraftPage {
     this.el.status.textContent = text;
   }
 
-  private showResult(text: string): void {
-    this.el.result.textContent = text;
+  private showResult(text: string, offerSave = false): void {
+    this.el.resultText.textContent = text;
+    this.el.save.hidden = !offerSave;
     this.el.result.hidden = !text;
   }
 
@@ -243,7 +310,7 @@ export class SnowCraftPage {
 
   private showNick(): void {
     const p = this.api.player;
-    this.el.nick.textContent = p ? `Вы играете как ${p.nick} (гость)` : '';
+    this.el.nick.textContent = p ? `Вы играете как ${p.nick}${this.api.isGuest ? ' (гость)' : ''}` : '';
   }
 
   private async copyInvite(): Promise<void> {

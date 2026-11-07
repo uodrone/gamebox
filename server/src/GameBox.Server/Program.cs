@@ -5,11 +5,14 @@ using GameBox.Server;
 using GameBox.Server.Auth;
 using GameBox.Server.Gateway;
 using GameBox.Server.Games;
+using GameBox.Server.Leaderboards;
 using GameBox.Server.Matchmaking;
+using GameBox.Server.Persistence;
 using GameBox.Server.Rooms;
 using GameBox.Server.Web;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.FileProviders;
+using Npgsql;
 
 // Healthcheck контейнера: в образе aspnet нет curl, поэтому проверку делает сам сервер (dotnet GameBox.Server.dll --healthcheck).
 if (args.Contains("--healthcheck"))
@@ -49,6 +52,21 @@ builder.Services.AddSingleton<ConnectionLimiter>();
 builder.Services.AddSingleton<WebSocketGateway>();
 builder.Services.AddSingleton<GameCatalog>();
 
+// Хранилище: PostgreSQL при заданной строке подключения, иначе — в памяти (разработка без БД, тесты).
+var connectionString = builder.Configuration.GetConnectionString("GameBox");
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+    builder.Services.AddSingleton<IGameBoxStore, PostgresStore>();
+}
+else
+{
+    builder.Services.AddSingleton<IGameBoxStore, InMemoryStore>();
+}
+builder.Services.AddSingleton<MatchRecorder>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MatchRecorder>());
+builder.Services.AddSingleton<SoloResultService>();
+
 // Игровые модули: доверенные, в процессе сервера (ТЗ 7.1). Новая игра — ещё одна строка.
 builder.Services.AddSingleton<IGameModule, SnowCraftModule>();
 
@@ -71,6 +89,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(ApiEndpoints.AuthRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(ApiEndpoints.ResultsRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {
@@ -80,6 +101,15 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    DatabaseMigrator.Migrate(connectionString, app.Logger, createDatabase: app.Environment.IsDevelopment());
+}
+else
+{
+    app.Logger.LogWarning("ConnectionStrings:GameBox не задана: таблицы лидеров и матчи хранятся в памяти до перезапуска");
+}
 
 app.UseForwardedHeaders();
 app.UseMiddleware<EmbedPolicyMiddleware>();

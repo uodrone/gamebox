@@ -35,6 +35,16 @@
     <button id="btn-cancel" class="link" type="button" hidden>Отменить поиск</button>
   </section>
 
+  <form id="login" class="login" hidden>
+    <label for="login-nick">Тестовый вход аккаунтом <span class="muted">(до подключения Identity)</span></label>
+    <div class="login-row">
+      <input id="login-nick" name="nick" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="Ваш ник" required>
+      <button type="submit">Войти</button>
+    </div>
+  </form>
+
+  <section id="leaderboard" class="leaderboard" aria-label="Таблица лидеров"></section>
+
   <section id="stage" class="stage" hidden>
     <div class="stage-bar">
       <button id="btn-back" class="link" type="button">← Меню</button>
@@ -44,7 +54,10 @@
       </div>
     </div>
     <div id="game" class="game"></div>
-    <p id="result" class="result" role="status" aria-live="polite" hidden></p>
+    <div id="result" class="result" role="status" aria-live="polite" hidden>
+      <span id="result-text"></span>
+      <button id="btn-save" class="link" type="button" hidden>Войти и сохранить результат</button>
+    </div>
   </section>
 </main>
 <script src="../../assets/snowcraft-platform.min.js"></script>
