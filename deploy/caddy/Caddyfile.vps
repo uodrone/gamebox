@@ -11,6 +11,8 @@
 
 # API и WebSocket игрового сервера: через клиент туннеля (rathole) во внутренней сети
 {$GAMEBOX_DOMAIN} {
+	# метрики Prometheus собираются только во внутренней сети (gamebox:8080/metrics)
+	respond /metrics* 404
 	reverse_proxy rathole-server:7001 {
 		# реальный IP игрока: сервер доверяет заголовку только от этого прокси (GameBox__TrustedProxies)
 		header_up X-Forwarded-For {remote_host}
@@ -26,6 +28,7 @@
 
 # Identity Server (OpenIddict): страницы входа и /connect/*, тоже через туннель
 {$IDENTITY_DOMAIN} {
+	respond /metrics* 404
 	reverse_proxy rathole-server:7002 {
 		header_up X-Forwarded-For {remote_host}
 		header_up X-Real-IP {remote_host}

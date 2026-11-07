@@ -77,11 +77,31 @@ dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username
 
 GameBox и Identity устроены одинаково: домены (`Features/<Домен>/`) с техническими слоями внутри: `Controllers`, `Services`, `Repositories`, `Entities`, `Dtos`, `Mappers`, `Validators`; домены — `Auth`, `Games`, `Rooms` (+ `Runtime` — цикл комнаты), `Matchmaking`, `Gateway`, `Leaderboards`, `Results`, `Matches`. Общее — в `Shared/`: `Persistence` (DbContext = Unit of Work, конфигурации, миграции), `Errors` (исключения и глобальный обработчик), `Security`, `Web`, `Options`. Каждый домен регистрирует зависимости своим `Add…Feature()`. Один тип — один файл. Домены Identity — `Accounts` (Razor Pages входа, регистрации, сброса, удаления), `Tokens` (OpenIddict), `Clients`, `Email`.
 
+### Наблюдаемость
+
+Оба сервиса пишут структурированные логи Serilog в stdout: в Development — строками, вне его — JSON (`Observability:JsonLogs`). У каждого HTTP-запроса есть correlation-id: берётся из заголовка `X-Correlation-Id` (если он короткий и без спецсимволов) или из trace id, возвращается в ответе и попадает во все строки лога запроса. Журнал запросов: 4xx — Warning, 5xx — Error, `/health` и `/metrics` — не засоряют. Логи цикла комнаты помечены полями `Room` и `Game`.
+
+Метрики Prometheus — `GET /metrics` (на публичном прокси закрыт, собирается во внутренней сети; выключается `Observability:MetricsEnabled=false`):
+
+| Метрика | Что показывает |
+| --- | --- |
+| `gamebox_rooms_active{status}` | комнаты по состояниям |
+| `gamebox_connections_active` | открытые игровые WebSocket |
+| `gamebox_connections_rejected_total{reason}` | отказы подключения: `origin`, `ticket`, `room_gone`, `ip_limit`, `not_websocket` |
+| `gamebox_connections_dropped_total{reason}` | обрывы по вине сервера/лимитов: `message_too_big`, `rate_limited`, `slow_client`, `io_error` |
+| `gamebox_client_rtt_milliseconds` | RTT игроков (клиент сообщает его в heartbeat) |
+| `gamebox_room_tick_duration_milliseconds{game}` | время шага симуляции со снапшотом |
+| `gamebox_ws_bytes_total{direction}` | трафик WebSocket — база для оценки бинарного протокола |
+| `gamebox_matches_finished_total`, `gamebox_solo_verifications_total{accepted}` | матчи и проверки соло |
+
+Плюс стандартные метрики ASP.NET Core (`http_server_request_duration_seconds`, Kestrel) и рантайма .NET (GC, пул потоков).
+
 ## Проверки
 
 ```bash
 cd games/snowcraft/client && npm test          # симуляция, дуэль, лог ввода, векторы, подключение к странице
-cd server && dotnet test GameBox.slnx          # C#-симуляция, проверка соло, JWT и токены Identity, таблицы, дуэль, аккаунты Identity
+cd server && dotnet test GameBox.slnx          # C#-симуляция, проверка соло, JWT и токены Identity, таблицы, дуэль, аккаунты Identity,
+                                               # метрики и correlation-id, архитектурные правила границ модулей (NetArchTest)
 # тесты хранилища на настоящем PostgreSQL (иначе пропускаются):
 # тесты PostgreSQL поднимают postgres:15 через Testcontainers (нужен Docker) или берут базу из GAMEBOX_TEST_PG;
 # без того и другого они пропускаются

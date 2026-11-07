@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using GameBox.Abstractions;
 using GameBox.Server.Features.Gateway.Services;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Security;
 
@@ -30,10 +31,11 @@ public sealed class Room : IRoomContext
     private readonly GameBoxOptions _options;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
+    private readonly GameBoxMetrics? _metrics;
     private long _countdownEndsMs;
     private DateTimeOffset _statusChangedAt;
 
-    public Room(string code, IGameModule module, GameModeInfo mode, PlayerIdentity owner, uint seed, GameBoxOptions options, ILogger logger, TimeProvider time)
+    public Room(string code, IGameModule module, GameModeInfo mode, PlayerIdentity owner, uint seed, GameBoxOptions options, ILogger logger, TimeProvider time, GameBoxMetrics? metrics = null)
     {
         Code = code;
         _module = module;
@@ -42,6 +44,7 @@ public sealed class Room : IRoomContext
         _options = options;
         _logger = logger;
         _time = time;
+        _metrics = metrics;
         CreatedAt = _statusChangedAt = time.GetUtcNow();
         _seats = new SeatState[mode.Seats];
         for (var i = 0; i < _seats.Length; i++) _seats[i] = new SeatState();
@@ -130,6 +133,7 @@ public sealed class Room : IRoomContext
         long lastHousekeeping = 0;
         var tickRate = _module.Info.TickRate;
         var snapshotEvery = Math.Max(1, _module.Info.SnapshotEvery);
+        using var scope = _logger.BeginScope(new Dictionary<string, object> { ["Room"] = Code, ["Game"] = GameId });
         try
         {
             while (Status != RoomStatus.Closed && await timer.WaitForNextTickAsync(stopping))
@@ -147,6 +151,7 @@ public sealed class Room : IRoomContext
 
                 if (Status == RoomStatus.Running)
                 {
+                    var stepStarted = Stopwatch.GetTimestamp();
                     var due = clock.ElapsedTicks * tickRate / Stopwatch.Frequency;
                     var steps = 0;
                     while (simTicks < due && steps < MaxCatchUpTicks && Status == RoomStatus.Running)
@@ -158,6 +163,7 @@ public sealed class Room : IRoomContext
                         if (_game.GetResult() is { } result) Finish(result);
                     }
                     if (simTicks < due) simTicks = due; // сервер не успевает: пропускаем, а не копим отставание
+                    if (steps > 0) _metrics?.TickDuration(GameId, Stopwatch.GetElapsedTime(stepStarted).TotalMilliseconds / steps);
                 }
 
                 if (clock.ElapsedMilliseconds - lastHousekeeping >= 1000 || Status != RoomStatus.Running)

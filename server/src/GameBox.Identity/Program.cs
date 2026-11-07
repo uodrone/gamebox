@@ -1,4 +1,5 @@
 using GameBox.Identity.Features.Accounts;
+using GameBox.Observability;
 using GameBox.Identity.Features.Clients.Services;
 using GameBox.Identity.Features.Email;
 using GameBox.Identity.Features.Tokens;
@@ -28,6 +29,7 @@ if (args.Contains("--healthcheck"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddGameBoxObservability("identity");
 builder.Services.Configure<IdentityServiceOptions>(builder.Configuration.GetSection(IdentityServiceOptions.Section));
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -74,6 +76,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseForwardedHeaders();
+app.UseGameBoxObservability();
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseStaticFiles();
@@ -86,6 +89,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapRazorPages();
 app.MapHealthChecks("/health");
+app.MapGameBoxMetrics();
 
 await app.RunAsync();
 return 0;

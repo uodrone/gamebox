@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using GameBox.Abstractions;
 using GameBox.Server.Features.Matches.Dtos;
 using GameBox.Server.Features.Matches.Services;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Security;
 using Microsoft.Extensions.Options;
@@ -15,7 +16,8 @@ public sealed class RoomRegistry(
     ILoggerFactory loggers,
     TimeProvider time,
     IHostApplicationLifetime lifetime,
-    MatchRecorder recorder)
+    MatchRecorder recorder,
+    GameBoxMetrics metrics)
 {
     public const int CodeLength = 10;
     private const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -38,8 +40,10 @@ public sealed class RoomRegistry(
         while (true)
         {
             var code = NewCode();
-            var room = new Room(code, module, mode, owner, seed, options.Value, loggers.CreateLogger<Room>(), time);
+            var room = new Room(code, module, mode, owner, seed, options.Value, loggers.CreateLogger<Room>(), time, metrics);
             if (!_rooms.TryAdd(code, room)) continue;
+            metrics.TrackRooms(Snapshot);
+            room.Finished += (r, _) => metrics.MatchFinished(r.GameId, r.Mode.Id);
             room.Finished += (r, result) => recorder.Enqueue(new MatchRecordDto(
                 Guid.CreateVersion7(),
                 r.GameId,
@@ -51,11 +55,15 @@ public sealed class RoomRegistry(
                 result.GameVersion,
                 r.SeatedPlayers().Select(p => new MatchPlayerDto(p.Seat, p.PlayerId, p.Nick, p.IsGuest)).ToArray(),
                 time.GetUtcNow()));
-            _ = Task.Run(async () =>
+            // цикл комнаты живёт дольше запроса, который её создал: контекст запроса (correlation-id, trace) не наследуется
+            using (ExecutionContext.SuppressFlow())
             {
-                await room.RunAsync(lifetime.ApplicationStopping);
-                _rooms.TryRemove(code, out _);
-            });
+                _ = Task.Run(async () =>
+                {
+                    await room.RunAsync(lifetime.ApplicationStopping);
+                    _rooms.TryRemove(code, out _);
+                });
+            }
             return room;
         }
     }

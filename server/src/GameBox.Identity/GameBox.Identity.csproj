@@ -5,6 +5,9 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\GameBox.Observability\GameBox.Observability.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="GameBox.Identity.Tests" />
   </ItemGroup>
   <ItemGroup>

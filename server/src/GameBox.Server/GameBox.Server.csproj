@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GameBox.Abstractions\GameBox.Abstractions.csproj" />
     <ProjectReference Include="..\GameBox.Games.SnowCraft.Module\GameBox.Games.SnowCraft.Module.csproj" />
+    <ProjectReference Include="..\GameBox.Observability\GameBox.Observability.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GameBox.Server.Tests" />

@@ -90,8 +90,13 @@ export class NetClient {
 
   startPing() {
     this.stopPing();
-    this.send('ping', { n: performance.now() });
-    this.pingTimer = setInterval(() => this.send('ping', { n: performance.now() }), NetClient.PING_MS);
+    this.ping();
+    this.pingTimer = setInterval(() => this.ping(), NetClient.PING_MS);
+  }
+
+  /** Heartbeat; последний измеренный RTT уходит серверу для метрик задержки. */
+  ping() {
+    this.send('ping', this.rtt > 0 ? { n: performance.now(), rtt: this.rtt } : { n: performance.now() });
   }
 
   stopPing() {

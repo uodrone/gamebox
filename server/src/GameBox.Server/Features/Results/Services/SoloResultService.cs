@@ -5,6 +5,7 @@ using GameBox.Server.Features.Results.Dtos;
 using GameBox.Server.Features.Results.Mappers;
 using GameBox.Server.Features.Results.Repositories;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Persistence;
 using GameBox.Server.Shared.Security;
 
@@ -21,6 +22,7 @@ public sealed class SoloResultService(
     IUnitOfWork unitOfWork,
     ICurrentPlayer currentPlayer,
     TimeProvider time,
+    GameBoxMetrics metrics,
     ILogger<SoloResultService> logger) : ISoloResultService
 {
     private static readonly SemaphoreSlim Replays = new(Math.Max(1, Environment.ProcessorCount - 1));
@@ -41,6 +43,7 @@ public sealed class SoloResultService(
         {
             Replays.Release();
         }
+        metrics.SoloVerified(request.Game, verdict.Accepted);
         logger.LogInformation(
             "Соло {Game}: игрок {Player}, заявлено {Claimed}, насчитано {Score}, принято {Accepted} ({Reason})",
             request.Game, player.PlayerId, request.Score, verdict.Score, verdict.Accepted, verdict.Reason);

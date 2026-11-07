@@ -4,6 +4,7 @@ using System.Text.Json;
 using GameBox.Server.Features.Rooms.Runtime;
 using GameBox.Server.Features.Rooms.Services;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using Microsoft.Extensions.Options;
 
@@ -21,18 +22,21 @@ public sealed class WebSocketGateway(
     ConnectionLimiter limiter,
     IOptions<GameBoxOptions> options,
     IHostApplicationLifetime lifetime,
+    GameBoxMetrics metrics,
     ILogger<WebSocketGateway> logger)
 {
     public async Task HandleAsync(HttpContext http)
     {
         if (!http.WebSockets.IsWebSocketRequest)
         {
+            metrics.ConnectionRejected("not_websocket");
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
         if (!origins.IsAllowed(http.Request.Headers.Origin))
         {
             logger.LogWarning("WebSocket с недопустимого Origin {Origin}", http.Request.Headers.Origin.ToString());
+            metrics.ConnectionRejected("origin");
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
@@ -40,12 +44,14 @@ public sealed class WebSocketGateway(
         var room = ticket is null ? null : rooms.Find(ticket.RoomCode);
         if (ticket is null || room is null || !room.IsSeatOf(ticket.Seat, ticket.Player.PlayerId))
         {
+            metrics.ConnectionRejected(ticket is null ? "ticket" : "room_gone");
             http.Response.StatusCode = ticket is null ? StatusCodes.Status401Unauthorized : StatusCodes.Status410Gone;
             return;
         }
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (!limiter.TryAcquire(ip))
         {
+            metrics.ConnectionRejected("ip_limit");
             http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             return;
         }
@@ -53,8 +59,9 @@ public sealed class WebSocketGateway(
         try
         {
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
-            var connection = new ClientConnection(socket, ip, logger);
+            var connection = new ClientConnection(socket, ip, logger, metrics);
             var writer = connection.RunWriterAsync(lifetime.ApplicationStopping);
+            metrics.ConnectionOpened();
             room.Post(new RoomCommand.Attach(ticket.Seat, connection));
             try
             {
@@ -65,6 +72,7 @@ public sealed class WebSocketGateway(
                 room.Post(new RoomCommand.Detach(connection));
                 connection.Abort();
                 await writer;
+                metrics.ConnectionClosed();
             }
         }
         finally
@@ -89,6 +97,7 @@ public sealed class WebSocketGateway(
                 {
                     if (length >= o.MaxMessageBytes)
                     {
+                        metrics.ConnectionDropped("message_too_big");
                         await connection.CloseAsync(WebSocketCloseStatus.MessageTooBig, "message_too_big");
                         return;
                     }
@@ -104,18 +113,21 @@ public sealed class WebSocketGateway(
                 }
                 if (length > o.MaxMessageBytes)
                 {
+                    metrics.ConnectionDropped("message_too_big");
                     await connection.CloseAsync(WebSocketCloseStatus.MessageTooBig, "message_too_big");
                     return;
                 }
                 connection.Touch();
+                metrics.BytesReceived(length);
                 if (!bucket.TryTake())
                 {
+                    metrics.ConnectionDropped(ErrorCodes.RateLimited);
                     connection.Send(Protocol.Encode("err", room.Code, new { code = ErrorCodes.RateLimited }));
                     await connection.CloseAsync(WebSocketCloseStatus.PolicyViolation, ErrorCodes.RateLimited);
                     return;
                 }
                 if (result.MessageType != WebSocketMessageType.Text) continue;
-                Dispatch(connection, room, seat, buffer.AsSpan(0, length));
+                Dispatch(connection, room, seat, buffer.AsSpan(0, length), metrics);
             }
         }
         catch (OperationCanceledException)
@@ -124,6 +136,7 @@ public sealed class WebSocketGateway(
         catch (Exception e) when (e is WebSocketException or IOException or ObjectDisposedException)
         {
             logger.LogDebug(e, "Чтение из соединения {Id} прервано", connection.Id);
+            metrics.ConnectionDropped("io_error");
         }
         finally
         {
@@ -131,7 +144,7 @@ public sealed class WebSocketGateway(
         }
     }
 
-    private static void Dispatch(ClientConnection connection, Room room, int seat, ReadOnlySpan<byte> json)
+    private static void Dispatch(ClientConnection connection, Room room, int seat, ReadOnlySpan<byte> json, GameBoxMetrics metrics)
     {
         JsonDocument doc;
         try
@@ -151,6 +164,8 @@ public sealed class WebSocketGateway(
             switch (t.GetString())
             {
                 case "ping":
+                    // клиент сообщает измеренный им RTT в следующем ping
+                    if (d.ValueKind == JsonValueKind.Object && d.TryGetProperty("rtt", out var rtt) && rtt.TryGetDouble(out var ms)) metrics.ClientRtt(ms);
                     connection.Send(Protocol.Encode("pong", room.Code, d.ValueKind == JsonValueKind.Undefined ? null : d.Clone()));
                     break;
                 case "ready":

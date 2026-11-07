@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Threading.Channels;
+using GameBox.Server.Shared.Observability;
 
 namespace GameBox.Server.Features.Gateway.Services;
 
@@ -7,7 +8,7 @@ namespace GameBox.Server.Features.Gateway.Services;
 /// Одно WebSocket-соединение. Отправка идёт через очередь и отдельную задачу-писателя,
 /// поэтому цикл комнаты никогда не ждёт сеть. Медленный клиент (переполненная очередь) отключается.
 /// </summary>
-public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger)
+public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger, GameBoxMetrics? metrics = null)
 {
     private const int QueueLimit = 256;
 
@@ -32,6 +33,7 @@ public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger
         if (_abort.IsCancellationRequested) return false;
         if (_outbox.Writer.TryWrite(message)) return true;
         logger.LogWarning("Соединение {Id} ({Ip}) не успевает принимать сообщения, отключаем", Id, Ip);
+        metrics?.ConnectionDropped("slow_client");
         Abort();
         return false;
     }
@@ -51,6 +53,7 @@ public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger
             await foreach (var message in _outbox.Reader.ReadAllAsync(linked.Token))
             {
                 await Socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, linked.Token);
+                metrics?.BytesSent(message.Length);
             }
         }
         catch (OperationCanceledException)

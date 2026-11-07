@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameBox.Observability;
 using GameBox.Server.Features.Auth;
 using GameBox.Server.Features.Games;
 using GameBox.Server.Features.Gateway;
@@ -8,6 +9,7 @@ using GameBox.Server.Features.Matchmaking;
 using GameBox.Server.Features.Results;
 using GameBox.Server.Features.Rooms;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Persistence;
 using GameBox.Server.Shared.Web;
@@ -31,12 +33,14 @@ if (args.Contains("--healthcheck"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddGameBoxObservability("gamebox", GameBoxMetrics.MeterName);
 
 builder.Services.AddOptions<GameBoxOptions>()
     .Bind(builder.Configuration.GetSection(GameBoxOptions.Section))
     .Validate(o => o.TokenSecret.Length >= 32, "GameBox:TokenSecret: не меньше 32 символов")
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<GameBoxMetrics>();
 
 // Домены
 builder.Services
@@ -75,7 +79,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {
     var origins = builder.Configuration.GetSection("GameBox:AllowedOrigins").Get<string[]>() ?? [];
-    p.WithOrigins(origins).AllowAnyHeader().WithMethods("GET", "POST", "DELETE");
+    p.WithOrigins(origins).AllowAnyHeader().WithMethods("GET", "POST", "DELETE").WithExposedHeaders(CorrelationId.Header);
 }));
 builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
 
@@ -84,6 +88,7 @@ var app = builder.Build();
 await DatabaseMigrator.MigrateAsync(app.Services, app.Logger);
 
 app.UseForwardedHeaders();
+app.UseGameBoxObservability();
 app.UseExceptionHandler();
 app.UseMiddleware<EmbedPolicyMiddleware>();
 app.UseCors();
@@ -115,6 +120,7 @@ app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "GameBox API v1"));
 app.MapControllers();
 app.MapGameBoxGateway();
 app.MapHealthChecks("/health");
+app.MapGameBoxMetrics();
 
 await app.RunAsync();
 return 0;

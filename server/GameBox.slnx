@@ -4,6 +4,7 @@
     <Project Path="src/GameBox.Games.SnowCraft.Module/GameBox.Games.SnowCraft.Module.csproj" />
     <Project Path="src/GameBox.Games.SnowCraft/GameBox.Games.SnowCraft.csproj" />
     <Project Path="src/GameBox.Identity/GameBox.Identity.csproj" />
+    <Project Path="src/GameBox.Observability/GameBox.Observability.csproj" />
     <Project Path="src/GameBox.Server/GameBox.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
