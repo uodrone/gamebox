@@ -1,4 +1,4 @@
-# Внутренний контур (ТЗ 18.2): GameBoxServer, Identity Server, PostgreSQL 15, клиент туннеля. Входящих портов наружу нет.
+# Внутренний контур (ТЗ 18.2): GameBoxServer, Identity Server, PostgreSQL 15, клиент туннеля, Prometheus и Grafana. Входящих портов наружу нет.
 # Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/internal)
 name: gamebox-internal
 
@@ -82,9 +82,43 @@ services:
     depends_on: [gamebox, identity]
     networks: [internal]
 
+  # мониторинг (ТЗ 13): Prometheus собирает /metrics по внутренней сети, Grafana показывает панели и алерты.
+  # Наружу не публикуются: только 127.0.0.1 этой машины (доступ — через SSH-туннель).
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [gamebox, identity]
+    networks: [internal]
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?задайте в .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/gamebox.json
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    networks: [internal]
+
 volumes:
   pgdata:
   identity_keys:
+  prometheus_data:
+  grafana_data:
 
 networks:
   internal:

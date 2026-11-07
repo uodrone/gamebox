@@ -102,7 +102,7 @@ docs/                    этот документ
 | 17.4 общие тестовые векторы, обе реализации в тестах | ✅ 8 векторов, ~105 тыс. тиков | `shared/test-vectors`, оба набора тестов |
 | 18 Docker, compose (dev/internal/VPS), `.env.example`, не-root | ✅ написано, не запускалось (Docker на машине разработки не запущен) | `deploy/`, `Dockerfile`ы |
 | 5 Identity Server | ✅ OpenIddict 7: гость, e-mail с подтверждением, сброс пароля, блокировка после 5 попыток, удаление аккаунта с удалением данных в GameBox (outbox и сервисный токен), страница аккаунта (ник, пароль, привязка Google), refresh-токены; Google — код готов, нет ключей; Docker-сборка не запускалась | `server/src/GameBox.Identity`, `frontend/src/auth` |
-| 13 наблюдаемость: метрики (комнаты, RTT, ошибки подключения), структурированные логи; границы модулей проверяются автоматически | ✅ Serilog + correlation-id, OpenTelemetry → Prometheus `/metrics`, архитектурные тесты NetArchTest; Prometheus/Grafana в compose не добавлены | `GameBox.Observability`, `GameBoxMetrics`, `ArchitectureTests` |
+| 13 наблюдаемость: метрики (комнаты, RTT, ошибки подключения), структурированные логи; границы модулей проверяются автоматически | ✅ Serilog + correlation-id, OpenTelemetry → Prometheus `/metrics`, Prometheus и Grafana в compose с дашбордом и алертами (без Alertmanager), архитектурные тесты NetArchTest | `GameBox.Observability`, `GameBoxMetrics`, `ArchitectureTests` |
 | 11 PostgreSQL 15: игроки, матчи, лидерборд, сжатые логи ввода; миграции | ✅ (EF Core + Npgsql, snake_case; проверяется в CI на postgres:15 через Testcontainers) | `Shared/Persistence/Migrations` |
 
 ### 3.3 Как устроен сетевой матч
@@ -143,7 +143,7 @@ docs/                    этот документ
 ### 4.4 Платформа
 
 - Админ-эндпоинт/CLI регистрации сайтов (ключ → origin), чтение списка из БД, общий источник для Caddy и сервера.
-- Наблюдаемость — сделано (метрики, логи, архитектурные тесты). Дальше: Prometheus и Grafana в compose с готовой панелью, алерты (рост `connections_dropped`, p95 тика), размер очереди быстрой игры.
+- Наблюдаемость — сделано (метрики, логи, Prometheus, Grafana, алерты, архитектурные тесты). Дальше: Alertmanager с рассылкой в Telegram или почту, сбор логов (Loki), метрика очереди быстрой игры.
 - Версионирование статических сборок игры (`/assets/snowcraft@1.1.0/…`, неизменяемые пути, SRI) — как в соло-ТЗ.
 - Миграция клиента на TypeScript (ТЗ 17.3): начать с `checkJs` и JSDoc-типов, затем переносить модули по одному; векторы гарантируют, что симуляция не разойдётся.
 

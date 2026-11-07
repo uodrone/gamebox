@@ -1,0 +1,64 @@
+# Алерты GameBox. Видны в Prometheus (Alerts) и Grafana; рассылку (почта, Telegram) подключает Alertmanager — он не входит в compose.
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"gamebox|identity"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} недоступен"
+          description: "Prometheus не может собрать метрики {{ $labels.job }} больше минуты."
+
+      - alert: HighServerErrorRate
+        expr: |
+          sum by (job) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum by (job) (rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }}: больше 5% ответов с ошибкой 5xx"
+          description: "Доля ответов 5xx за 5 минут: {{ $value | humanizePercentage }}."
+
+  - name: game
+    rules:
+      - alert: RoomTickSlow
+        # при 60 тиках в секунду на шаг есть 16,6 мс; p95 выше 8 мс — комнаты скоро начнут отставать
+        expr: histogram_quantile(0.95, sum by (le) (rate(gamebox_room_tick_duration_milliseconds_bucket[5m]))) > 8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Шаг симуляции комнат медленный: p95 {{ $value | printf \"%.1f\" }} мс"
+          description: "Проверьте загрузку процессора сервера игр и число комнат."
+
+      - alert: HighPlayerLatency
+        # ТЗ 9: целевая задержка до 150–200 мс
+        expr: histogram_quantile(0.95, sum by (le) (rate(gamebox_client_rtt_milliseconds_bucket[10m]))) > 200
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Задержка игроков высокая: p95 RTT {{ $value | printf \"%.0f\" }} мс"
+          description: "Проверьте туннель и VPS: путь игрока идёт через прокси и туннель."
+
+      - alert: ConnectionsDropping
+        expr: sum(rate(gamebox_connections_dropped_total[5m])) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Сервер часто обрывает игровые соединения"
+          description: "Обрывов в секунду: {{ $value | printf \"%.2f\" }}. Причины — на панели «Обрывы соединений»."
+
+      - alert: SoloRejectionsSpike
+        # отклонённые повтором соло-результаты: ошибка версии клиента или попытки подделки
+        expr: sum(rate(gamebox_solo_verifications_total{accepted="false"}[15m])) > 0.05
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Много отклонённых соло-результатов"
+          description: "Проверьте версию клиента на CDN и журнал сервера (reason в ответах)."

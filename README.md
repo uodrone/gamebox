@@ -99,6 +99,10 @@ GameBox и Identity устроены одинаково: домены (`Features
 
 Плюс стандартные метрики ASP.NET Core (`http_server_request_duration_seconds`, Kestrel) и рантайма .NET (GC, пул потоков).
 
+**Prometheus и Grafana** (`deploy/monitoring`) входят во внутренний контур и dev-compose. Prometheus собирает `/metrics` GameBox и Identity по внутренней сети (хранение — `PROMETHEUS_RETENTION`, по умолчанию 30 дней), Grafana поднимается с готовым источником данных и дашбордом «GameBox — обзор»: доступность, комнаты и соединения, RTT и шаг симуляции (p50/p95/p99), отказы и обрывы по причинам, трафик WebSocket, проверки соло, HTTP (запросы, доля 5xx, p95 по маршрутам), процессор, память, GC и пул потоков .NET. Во внутреннем контуре оба слушают только `127.0.0.1` (Grafana — `:3000`, вход `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` из `.env`), снаружи — через SSH-туннель: `ssh -L 3000:127.0.0.1:3000 сервер`. В dev-compose: Grafana http://localhost:3000 (просмотр без входа), Prometheus http://localhost:9090.
+
+Алерты (`deploy/monitoring/prometheus/rules`): сервис недоступен, больше 5% ответов 5xx, p95 шага симуляции выше 8 мс, p95 RTT игроков выше 200 мс, частые обрывы соединений, всплеск отклонённых соло-результатов. Они видны в Prometheus и Grafana; рассылку (почта, Telegram) подключает Alertmanager — его в compose пока нет. Тест `MonitoringConfigTests` следит, чтобы панели и алерты ссылались только на существующие метрики.
+
 ## Проверки
 
 ```bash
