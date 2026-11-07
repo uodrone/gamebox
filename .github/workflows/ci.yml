@@ -41,6 +41,7 @@ jobs:
         run: |
           cd server
           dotnet tool restore
+          dotnet restore GameBox.slnx
           dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Server -s src/GameBox.Server
       - run: dotnet test server/GameBox.slnx -c Release --logger "console;verbosity=normal"
       - name: Тесты PostgreSQL действительно выполнялись
