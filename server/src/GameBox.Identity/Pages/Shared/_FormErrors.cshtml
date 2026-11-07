@@ -1,0 +1,7 @@
+@{
+    var entry = ViewContext.ViewData.ModelState[""];
+}
+@if (entry is { Errors.Count: > 0 })
+{
+    <div class="notice notice_error" role="alert">@string.Join(" ", entry.Errors.Select(e => e.ErrorMessage))</div>
+}

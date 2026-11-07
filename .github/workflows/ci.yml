@@ -43,6 +43,7 @@ jobs:
           dotnet tool restore
           dotnet restore GameBox.slnx
           dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Server -s src/GameBox.Server
+          dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Identity -s src/GameBox.Identity
       - run: dotnet test server/GameBox.slnx -c Release --logger "console;verbosity=normal"
       - name: Тесты PostgreSQL действительно выполнялись
         run: |
@@ -70,7 +71,7 @@ jobs:
           npm run build
 
   compose:
-    name: Docker Compose (синтаксис)
+    name: Docker (compose и образы)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,3 +79,7 @@ jobs:
       - run: docker compose -f deploy/dev/compose.yml config -q
       - run: docker compose --env-file .env -f deploy/internal/compose.yml config -q
       - run: docker compose --env-file .env -f deploy/vps/compose.yml config -q
+      - name: Образы GameBox и Identity собираются
+        run: |
+          docker build -q -f server/src/GameBox.Server/Dockerfile -t gamebox-server .
+          docker build -q -f server/src/GameBox.Identity/Dockerfile -t gamebox-identity .

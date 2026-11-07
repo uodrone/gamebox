@@ -1,0 +1,38 @@
+.action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: clamp(10px, 0.6rem + 0.3vw, 12px) 16px;
+    border-radius: 10px;
+    background: var(--gb-accent);
+    color: var(--gb-accent-ink);
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        filter: brightness(1.05);
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--gb-focus);
+        outline-offset: 2px;
+    }
+
+    &[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: progress;
+    }
+}
+
+.action_secondary {
+    background: var(--gb-bg);
+    color: var(--gb-ink);
+    border: 1px solid var(--gb-line);
+}
+
+.action_danger {
+    background: var(--gb-error);
+}

@@ -27,6 +27,7 @@ class FrontendBuild {
     const common = { bundle: true, format: 'iife', target: ['es2020'], legalComments: 'none', minify: true, sourcemap: true };
     await build({ ...common, entryPoints: ['src/embed/loader.ts'], outfile: `${FrontendBuild.OUT}/embed.js` });
     await build({ ...common, entryPoints: ['src/shell/snowcraft-page.ts'], outfile: `${FrontendBuild.OUT}/assets/snowcraft-page.js` });
+    await build({ ...common, entryPoints: ['src/auth/auth-callback.ts'], outfile: `${FrontendBuild.OUT}/assets/auth-callback.js` });
     FrontendBuild.copyGame();
     FrontendBuild.report();
   }

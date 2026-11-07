@@ -1,0 +1,17 @@
+.notice {
+    margin-bottom: clamp(10px, 1vw, 14px);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    background: var(--gb-bg);
+}
+
+.notice_error {
+    color: var(--gb-error);
+    background: rgba(180, 35, 24, 0.08);
+}
+
+.notice_success {
+    color: var(--gb-success);
+    background: rgba(28, 124, 70, 0.08);
+}

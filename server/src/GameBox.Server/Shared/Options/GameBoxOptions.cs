@@ -11,6 +11,21 @@ public sealed class GameBoxOptions
     /// <summary>Аудитория токенов игрока.</summary>
     public string Audience { get; set; } = "gamebox";
 
+    /// <summary>
+    /// Адрес Identity Server (issuer). Если задан, сервер принимает токены Identity и проверяет их локально
+    /// по публичным ключам (JWKS), не обращаясь к Identity на каждый запрос (ТЗ 4).
+    /// </summary>
+    public string? IdentityAuthority { get; set; }
+
+    /// <summary>Внутренний адрес Identity для загрузки метаданных и JWKS (например http://identity:8080/ в Docker). Пусто — IdentityAuthority.</summary>
+    public string? IdentityInternalAddress { get; set; }
+
+    /// <summary>Клиент платформы в Identity (публичный, Authorization Code + PKCE).</summary>
+    public string IdentityClientId { get; set; } = "gamebox-web";
+
+    /// <summary>Требовать HTTPS для метаданных Identity (выключается только в разработке).</summary>
+    public bool IdentityRequireHttps { get; set; } = true;
+
     /// <summary>Разрешённые Origin для WebSocket и API (сайты-встройщики сюда не входят: игра живёт в iframe на домене платформы).</summary>
     public string[] AllowedOrigins { get; set; } = [];
 

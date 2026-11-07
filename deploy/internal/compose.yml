@@ -1,4 +1,4 @@
-# Внутренний контур (ТЗ 18.2): GameBoxServer, PostgreSQL 15, клиент туннеля. Входящих портов наружу нет.
+# Внутренний контур (ТЗ 18.2): GameBoxServer, Identity Server, PostgreSQL 15, клиент туннеля. Входящих портов наружу нет.
 # Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/internal)
 name: gamebox-internal
 
@@ -34,6 +34,40 @@ services:
       GameBox__AllowedOrigins__0: https://${PLATFORM_DOMAIN:?задайте в .env}
       GameBox__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
       ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=${GAMEBOX_DB_PASSWORD}
+      # токены Identity проверяются локально; ключи (JWKS) берутся по внутренней сети
+      GameBox__IdentityAuthority: https://${IDENTITY_DOMAIN:?задайте в .env}/
+      GameBox__IdentityInternalAddress: http://identity:8080/
+    networks: [internal]
+
+  identity:
+    build:
+      context: ../..
+      dockerfile: server/src/GameBox.Identity/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Identity__Issuer: https://${IDENTITY_DOMAIN:?задайте в .env}/
+      Identity__RedirectUris__0: https://${PLATFORM_DOMAIN}/auth/callback.html
+      Identity__PostLogoutRedirectUris__0: https://${PLATFORM_DOMAIN}/
+      Identity__AllowedOrigins__0: https://${PLATFORM_DOMAIN}
+      Identity__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
+      Identity__SigningKeyPath: /secrets/signing.pem
+      Identity__EncryptionKeyPath: /secrets/encryption.pem
+      ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=${IDENTITY_DB_PASSWORD}
+      Email__Mode: Smtp
+      Email__Host: ${SMTP_HOST:?задайте в .env}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__UseStartTls: "true"
+      Email__User: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:?задайте в .env}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ${IDENTITY_SECRETS_DIR:-./secrets}:/secrets:ro # signing.pem и encryption.pem (openssl genrsa 3072)
+      - identity_keys:/keys
     networks: [internal]
 
   tunnel:
@@ -42,11 +76,12 @@ services:
     command: ["--client", "/config/client.toml"]
     volumes:
       - ../rathole/client.toml:/config/client.toml:ro
-    depends_on: [gamebox]
+    depends_on: [gamebox, identity]
     networks: [internal]
 
 volumes:
   pgdata:
+  identity_keys:
 
 networks:
   internal:

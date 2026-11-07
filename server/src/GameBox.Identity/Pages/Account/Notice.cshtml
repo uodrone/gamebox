@@ -1,0 +1,10 @@
+@page
+@model GameBox.Identity.Pages.Account.NoticeModel
+@{
+    ViewData["Title"] = Model.Message.Title;
+}
+<h1 class="auth-card__title">@Model.Message.Title</h1>
+<p class="auth-card__lead">@Model.Message.Text</p>
+<div class="auth-card__links">
+    <a asp-page="Login">Войти</a>
+</div>

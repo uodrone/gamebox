@@ -1,0 +1,18 @@
+@page
+@model GameBox.Identity.Pages.Account.ConfirmEmailModel
+@{
+    ViewData["Title"] = "Подтверждение почты";
+}
+@if (Model.Confirmed)
+{
+    <h1 class="auth-card__title">Почта подтверждена</h1>
+    <div class="notice notice_success">Готово! Теперь можно войти.</div>
+}
+else
+{
+    <h1 class="auth-card__title">Ссылка не сработала</h1>
+    <div class="notice notice_error">Ссылка недействительна или устарела. Попробуйте войти: если адрес не подтверждён, зарегистрируйтесь заново.</div>
+}
+<div class="auth-card__links">
+    <a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">Войти</a>
+</div>

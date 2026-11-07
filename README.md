@@ -9,11 +9,11 @@
 | Каталог | Что это | Стек |
 | --- | --- | --- |
 | `games/snowcraft/client` | Игра: соло (CDN-сборка без сети) и сетевая дуэль (сборка для платформы) | JavaScript (классы), Canvas 2D, Vitest |
-| `server` | GameBoxServer: шлюз WebSocket/HTTP, комнаты, быстрая игра, проверка соло-результатов; симуляция SnowCraft на C# | .NET 10, ASP.NET Core, xUnit |
+| `server` | GameBoxServer: шлюз WebSocket/HTTP, комнаты, быстрая игра, проверка соло-результатов; симуляция SnowCraft на C#. GameBox.Identity: аккаунты, гостевые токены, вход по почте и Google | .NET 10, ASP.NET Core, EF Core, OpenIddict, xUnit |
 | `frontend` | Оболочка платформы, страница игры, загрузчик встраивания `embed.js` | TypeScript, esbuild |
 | `shared/test-vectors` | Общие тестовые векторы симуляции (JS ↔ C#) | JSON |
 | `deploy` | Docker Compose: разработка, внутренний контур, VPS; Caddy, rathole | Docker |
-| `tools/smoke` | Сквозная проверка дуэли на живом сервере | Node.js 22+ |
+| `tools/smoke` | Сквозные проверки на живых серверах: дуэль, Identity | Node.js 22+ |
 
 ## Быстрый старт (без Docker)
 
@@ -29,6 +29,18 @@ cd server/src/GameBox.Server && dotnet run
 
 Дуэль на одной машине: нажмите «Пригласить друга» и откройте ссылку в другой вкладке (у каждой вкладки свой гостевой игрок).
 
+### Identity (вход и аккаунты)
+
+Отдельный сервис на OpenIddict (Apache-2.0, без лицензий и продлений) с собственной базой. Запуск рядом с GameBox:
+
+```bash
+cd server/src/GameBox.Identity && dotnet run      # http://localhost:5090
+```
+
+В Development GameBox сам находит Identity (`GameBox:IdentityAuthority` в `appsettings.Development.json`): на странице игры появляется «Войти» — окно со страницами входа, регистрации и сброса пароля. Без строки подключения `Identity` база в памяти; письма (подтверждение адреса, сброс пароля) пишутся файлами `.eml` в `server/src/GameBox.Identity/mail/` (в git не попадают), в Docker — в Mailpit (http://localhost:8025). Ключи подписи в разработке временные; в продакшене — PEM-файлы `signing.pem` и `encryption.pem`. Вход через Google появляется, когда заданы `Authentication:Google:ClientId` и `ClientSecret`.
+
+Как это работает: гость получает токен сразу (`grant_type=urn:gamebox:grant-type:guest`), вход аккаунтом — Authorization Code + PKCE во всплывающем окне, результат возвращается странице `auth/callback.html` через `postMessage`. Access-токен JWT RS256 на 15 минут с claims `sub`, `name`, `player_type` и аудиторией `gamebox`; GameBox проверяет его локально по JWKS. Собственные HS256-токены GameBox остаются для билетов комнат и для работы без Identity.
+
 ### База данных и таблицы лидеров
 
 Без строки подключения сервер хранит таблицы в памяти (до перезапуска). С PostgreSQL 15:
@@ -38,7 +50,7 @@ cd server/src/GameBox.Server
 dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username=gamebox;Password=..."
 ```
 
-Схема — только миграциями EF Core (`server/src/GameBox.Server/Shared/Persistence/Migrations`), они применяются при старте. Новая миграция: `cd server && dotnet tool restore && dotnet tool run dotnet-ef migrations add <Имя> -p src/GameBox.Server -o Shared/Persistence/Migrations`. Гости в таблицы не попадают; пока нет Identity, на сервере разработки работает тестовый вход аккаунтом по нику (форма на странице игры, `GameBox:DevAccounts`, только окружение Development).
+Схема — только миграциями EF Core (`server/src/GameBox.Server/Shared/Persistence/Migrations`), они применяются при старте. Новая миграция: `cd server && dotnet tool restore && dotnet tool run dotnet-ef migrations add <Имя> -p src/GameBox.Server -o Shared/Persistence/Migrations` (для Identity — `-p src/GameBox.Identity`). Гости в таблицы не попадают. Без Identity на сервере разработки работает тестовый вход аккаунтом по нику (форма на странице игры, `GameBox:DevAccounts`, только окружение Development).
 
 ### API v1
 
@@ -61,18 +73,19 @@ dotnet run --ConnectionStrings:GameBox="Host=localhost;Database=gamebox;Username
 
 ### Структура сервера
 
-Домены (`Features/<Домен>/`) с техническими слоями внутри: `Controllers`, `Services`, `Repositories`, `Entities`, `Dtos`, `Mappers`, `Validators`; домены — `Auth`, `Games`, `Rooms` (+ `Runtime` — цикл комнаты), `Matchmaking`, `Gateway`, `Leaderboards`, `Results`, `Matches`. Общее — в `Shared/`: `Persistence` (DbContext = Unit of Work, конфигурации, миграции), `Errors` (исключения и глобальный обработчик), `Security`, `Web`, `Options`. Каждый домен регистрирует зависимости своим `Add…Feature()`. Один тип — один файл.
+GameBox и Identity устроены одинаково: домены (`Features/<Домен>/`) с техническими слоями внутри: `Controllers`, `Services`, `Repositories`, `Entities`, `Dtos`, `Mappers`, `Validators`; домены — `Auth`, `Games`, `Rooms` (+ `Runtime` — цикл комнаты), `Matchmaking`, `Gateway`, `Leaderboards`, `Results`, `Matches`. Общее — в `Shared/`: `Persistence` (DbContext = Unit of Work, конфигурации, миграции), `Errors` (исключения и глобальный обработчик), `Security`, `Web`, `Options`. Каждый домен регистрирует зависимости своим `Add…Feature()`. Один тип — один файл. Домены Identity — `Accounts` (Razor Pages входа, регистрации, сброса, удаления), `Tokens` (OpenIddict), `Clients`, `Email`.
 
 ## Проверки
 
 ```bash
 cd games/snowcraft/client && npm test          # симуляция, дуэль, лог ввода, векторы, подключение к странице
-cd server && dotnet test GameBox.slnx          # C#-симуляция против векторов, проверка соло, JWT, таблицы, сквозной сценарий дуэли
+cd server && dotnet test GameBox.slnx          # C#-симуляция, проверка соло, JWT и токены Identity, таблицы, дуэль, аккаунты Identity
 # тесты хранилища на настоящем PostgreSQL (иначе пропускаются):
 # тесты PostgreSQL поднимают postgres:15 через Testcontainers (нужен Docker) или берут базу из GAMEBOX_TEST_PG;
 # без того и другого они пропускаются
 cd frontend && npm run typecheck               # строгий TypeScript
 node tools/smoke/duel-smoke.mjs                # дуэль на запущенном сервере
+node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход по коду с PKCE → токен в GameBox → сброс пароля
 ```
 
 Изменили симуляцию — перегенерируйте векторы (`npm run vectors` в `games/snowcraft/client`) и убедитесь, что C#-порт их проходит.
@@ -80,10 +93,10 @@ node tools/smoke/duel-smoke.mjs                # дуэль на запущен�
 ## Docker
 
 ```bash
-docker compose -f deploy/dev/compose.yml up --build      # всё локально: http://localhost:8081
+docker compose -f deploy/dev/compose.yml up --build      # платформа :8081, Identity :8082, письма :8025
 ```
 
-Продакшен: `deploy/internal` (GameBox, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` по образцу `.env.example`.
+Продакшен: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` по образцу `.env.example`; ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).
 
 ## Встраивание
 

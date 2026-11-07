@@ -11,3 +11,7 @@ remote_public_key = "ЗАМЕНИТЬ: публичный ключ сервер�
 [client.services.gamebox]
 token = "ЗАМЕНИТЬ_ТЕМ_ЖЕ_ТОКЕНОМ_ЧТО_НА_СЕРВЕРЕ"
 local_addr = "gamebox:8080"
+
+[client.services.identity]
+token = "ЗАМЕНИТЬ_ТЕМ_ЖЕ_ТОКЕНОМ_ЧТО_НА_СЕРВЕРЕ"
+local_addr = "identity:8080"

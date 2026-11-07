@@ -13,7 +13,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?задайте в .env}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?задайте в .env}
       GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
-      IDENTITY_DOMAIN: ${IDENTITY_DOMAIN:-}
+      IDENTITY_DOMAIN: ${IDENTITY_DOMAIN:?задайте в .env}
     volumes:
       - ../caddy/Caddyfile.vps:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

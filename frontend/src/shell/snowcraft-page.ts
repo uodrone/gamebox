@@ -1,5 +1,8 @@
 // Страница игры SnowCraft на платформе: меню режимов, приглашение по ссылке, быстрая игра, соло с проверкой результата.
 // Работает и на сайте платформы, и внутри iframe на стороннем сайте (тогда ссылки-приглашения строит загрузчик).
+import { IdentityClient } from '../auth/identity-client';
+import { IdentityError } from '../auth/identity-error';
+import { PlayerSession } from '../auth/player-session';
 import { GameBoxMessages } from '../shared/messages';
 import { GuestSession } from './guest-session';
 import { HostBridge } from './host-bridge';
@@ -22,6 +25,10 @@ class PageText {
       ? `Новый рекорд: ${r.score}! Вы на ${r.rank}-м месте в таблице.`
       : `Результат ${r.score} подтверждён. Ваш рекорд — ${r.best} (${r.rank}-е место).`;
   static readonly loginFailed = 'Не удалось войти: проверьте ник (2–24 символа).';
+  static readonly identityFailed = (message: string) => `Вход не выполнен: ${message}`;
+  static readonly loggedOut = 'Вы вышли из аккаунта и играете гостем.';
+  static readonly signIn = 'Войти';
+  static readonly signOut = 'Выйти';
   static readonly loggedIn = (nick: string) => `Вы вошли как ${nick}.`;
   static readonly rejected = (reason: string) => `Сервер не подтвердил результат (${reason}).`;
   static readonly offline = 'Сервер недоступен: можно играть с компьютером.';
@@ -39,6 +46,7 @@ export class SnowCraftPage {
   private lastRun: SoloRun | null = null;
   private unsavedRun: SoloRun | null = null;
   private devAccounts = false;
+  private identity: PlayerSession | null = null;
   private readonly board: LeaderboardView;
 
   private readonly el = {
@@ -62,6 +70,7 @@ export class SnowCraftPage {
     login: SnowCraftPage.$<HTMLFormElement>('#login'),
     loginNick: SnowCraftPage.$<HTMLInputElement>('#login-nick'),
     leaderboard: SnowCraftPage.$('#leaderboard'),
+    account: SnowCraftPage.$('#btn-account'),
   };
 
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
@@ -83,7 +92,18 @@ export class SnowCraftPage {
     return node;
   }
 
-  start(): void {
+  /** Кликабельный div (role="button"): щелчок, Enter и пробел. */
+  static onActivate(el: HTMLElement, fn: () => void): void {
+    el.addEventListener('click', fn);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fn();
+      }
+    });
+  }
+
+  async start(): Promise<void> {
     this.el.solo.addEventListener('click', () => this.playSolo());
     this.el.friend.addEventListener('click', () => void this.inviteFriend());
     this.el.quick.addEventListener('click', () => void this.quickMatch());
@@ -100,12 +120,23 @@ export class SnowCraftPage {
       e.preventDefault();
       void this.login(this.el.loginNick.value);
     });
+    SnowCraftPage.onActivate(this.el.account, () => void this.toggleAccount());
+    const methods = await this.api.authMethods();
+    this.devAccounts = Boolean(methods.devAccount);
+    if (methods.identity) {
+      // токены выдаёт Identity Server: гость — сразу, аккаунт — во всплывающем окне (ТЗ 5)
+      const client = new IdentityClient(methods.identity, methods.clientId ?? 'gamebox-web', `${window.location.origin}/auth/callback.html`);
+      this.identity = new PlayerSession(client, this.session);
+      this.api.auth = this.identity;
+      if (this.session.tokens) this.api.player = this.session.tokens;
+    }
+    this.updateLogin();
     this.showNick();
     this.board.show('solo');
-    void this.api.authMethods().then((m) => {
-      this.devAccounts = Boolean(m.devAccount);
-      this.updateLogin();
-    });
+    if (this.identity) {
+      // гость появляется сразу: ник виден до первой игры
+      void this.api.ensureGuest().then(() => { this.showNick(); this.updateLogin(); }).catch(() => undefined);
+    }
 
     const room = this.params.get('room');
     if (GameBoxMessages.isRoomCode(room)) void this.joinFriend(room);
@@ -209,7 +240,7 @@ export class SnowCraftPage {
       } else {
         // Гость: прогон остаётся в памяти страницы и отправляется заново после входа (FR-4).
         this.unsavedRun = run;
-        this.showResult(PageText.verifiedGuest(r.score), this.devAccounts);
+        this.showResult(PageText.verifiedGuest(r.score), this.devAccounts || this.identity !== null);
       }
       this.bridge.send({ type: 'result', mode: 'solo', score: r.score, round: r.round, verified: r.accepted });
     } catch {
@@ -220,6 +251,10 @@ export class SnowCraftPage {
   /* ---------- вход ---------- */
 
   private offerLogin(): void {
+    if (this.identity) {
+      void this.loginWithIdentity();
+      return;
+    }
     this.el.login.hidden = false;
     this.el.loginNick.focus();
     this.el.login.scrollIntoView({ block: 'nearest' });
@@ -240,8 +275,44 @@ export class SnowCraftPage {
     }
   }
 
+  /** Вход аккаунтом через Identity (окно входа); после входа несохранённый соло-прогон отправляется от аккаунта. */
+  private async loginWithIdentity(): Promise<void> {
+    if (!this.identity) return;
+    try {
+      const t = await this.identity.login();
+      this.api.token = t.token;
+      this.api.player = t;
+      this.showNick();
+      this.updateLogin();
+      this.el.status.textContent = PageText.loggedIn(t.nick);
+      void this.board.refresh();
+      if (this.unsavedRun) await this.verifySolo(this.unsavedRun);
+    } catch (err) {
+      if (err instanceof IdentityError && err.code === 'popup_closed') return;
+      this.el.status.textContent = PageText.identityFailed(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private async toggleAccount(): Promise<void> {
+    if (!this.identity) return;
+    if (this.api.isGuest) {
+      await this.loginWithIdentity();
+      return;
+    }
+    this.identity.forget();
+    this.api.token = null;
+    this.api.player = null;
+    await this.api.ensureGuest();
+    this.showNick();
+    this.updateLogin();
+    this.el.status.textContent = PageText.loggedOut;
+    void this.board.refresh();
+  }
+
   private updateLogin(): void {
-    this.el.login.hidden = !this.devAccounts || !this.api.isGuest;
+    this.el.login.hidden = this.identity !== null || !this.devAccounts || !this.api.isGuest;
+    this.el.account.hidden = this.identity === null;
+    this.el.account.textContent = this.api.isGuest ? PageText.signIn : PageText.signOut;
   }
 
   private onDuelEvent(e: GameEvent): void {
@@ -304,7 +375,7 @@ export class SnowCraftPage {
   }
 
   private afterGuest(): void {
-    if (this.api.player) this.session.player = this.api.player;
+    if (this.api.player && !this.identity) this.session.player = this.api.player;
     this.showNick();
   }
 
@@ -339,7 +410,7 @@ class SnowCraftPageBoot {
       document.body.textContent = 'Не удалось загрузить игру.';
       return;
     }
-    new SnowCraftPage(platform).start();
+    void new SnowCraftPage(platform).start();
   }
 }
 

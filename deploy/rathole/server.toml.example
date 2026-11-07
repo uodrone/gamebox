@@ -12,3 +12,7 @@ local_private_key = "ЗАМЕНИТЬ: rathole --genkey"
 [server.services.gamebox]
 token = "ЗАМЕНИТЬ_ДЛИННЫМ_СЛУЧАЙНЫМ_ТОКЕНОМ"
 bind_addr = "0.0.0.0:7001"   # доступен только внутри docker-сети VPS (порт не публикуется)
+
+[server.services.identity]
+token = "ЗАМЕНИТЬ_ДРУГИМ_ДЛИННЫМ_СЛУЧАЙНЫМ_ТОКЕНОМ"
+bind_addr = "0.0.0.0:7002"   # Identity Server, тоже только внутри docker-сети VPS

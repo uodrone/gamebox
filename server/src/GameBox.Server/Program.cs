@@ -41,7 +41,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 // Домены
 builder.Services
     .AddGameBoxPersistence(builder.Configuration)
-    .AddAuthFeature()
+    .AddAuthFeature(builder.Configuration)
     .AddGamesFeature()
     .AddRoomsFeature()
     .AddMatchmakingFeature()

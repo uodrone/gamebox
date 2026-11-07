@@ -1,0 +1,10 @@
+@page
+@model GameBox.Identity.Pages.Account.ExternalLoginModel
+@{
+    ViewData["Title"] = "Вход";
+}
+<h1 class="auth-card__title">Вход не выполнен</h1>
+<div class="notice notice_error">@Model.Error</div>
+<div class="auth-card__links">
+    <a asp-page="Login">Вернуться ко входу</a>
+</div>

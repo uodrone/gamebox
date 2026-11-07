@@ -12,7 +12,11 @@ public sealed class AuthService(JwtSigner signer, NickFilter nicks, IOptions<Gam
 {
     private bool DevAccountsEnabled => options.Value.DevAccounts && env.IsDevelopment();
 
-    public AuthMethodsResponse GetMethods() => new(Guest: true, DevAccount: DevAccountsEnabled);
+    public AuthMethodsResponse GetMethods() => new(
+        Guest: true,
+        DevAccount: DevAccountsEnabled,
+        Identity: string.IsNullOrEmpty(options.Value.IdentityAuthority) ? null : options.Value.IdentityAuthority,
+        ClientId: string.IsNullOrEmpty(options.Value.IdentityAuthority) ? null : options.Value.IdentityClientId);
 
     public LoginResponse LoginAsGuest(GuestLoginRequest request)
     {

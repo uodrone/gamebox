@@ -1,0 +1,24 @@
+@page
+@model GameBox.Identity.Pages.IndexModel
+@{
+    ViewData["Title"] = "Аккаунт";
+}
+@if (Model.CurrentUser is { } user)
+{
+    <h1 class="auth-card__title">@user.Nick</h1>
+    <p class="auth-card__lead">@user.Email</p>
+    <div class="auth-card__links">
+        <a asp-page="/Account/Logout">Выйти</a>
+        <a asp-page="/Account/Delete">Удалить аккаунт</a>
+        <a asp-page="/Privacy">Политика обработки данных</a>
+    </div>
+}
+else
+{
+    <h1 class="auth-card__title">Аккаунт GameBox</h1>
+    <p class="auth-card__lead">Войдите, чтобы ваши результаты попадали в таблицы лидеров.</p>
+    <div class="auth-card__links">
+        <a asp-page="/Account/Login">Войти</a>
+        <a asp-page="/Account/Register">Регистрация</a>
+    </div>
+}

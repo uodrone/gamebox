@@ -9,6 +9,9 @@ public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
     public const string SubjectClaim = "sub";
     public const string NickClaim = "name";
     public const string TypeClaim = "typ";
+
+    /// <summary>Тип игрока в токенах Identity Server.</summary>
+    public const string PlayerTypeClaim = "player_type";
     public const string AccountType = "account";
     public const string GuestType = "guest";
 
@@ -26,7 +29,8 @@ public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
         var sub = principal.FindFirstValue(SubjectClaim);
         var nick = principal.FindFirstValue(NickClaim);
         if (string.IsNullOrEmpty(sub) || string.IsNullOrEmpty(nick)) return null;
-        return new PlayerIdentity(sub, nick, principal.FindFirstValue(TypeClaim) != AccountType);
+        var type = principal.FindFirstValue(PlayerTypeClaim) ?? principal.FindFirstValue(TypeClaim);
+        return new PlayerIdentity(sub, nick, type != AccountType);
     }
 
     public ClaimsPrincipal ToPrincipal(string scheme) => new(new ClaimsIdentity(

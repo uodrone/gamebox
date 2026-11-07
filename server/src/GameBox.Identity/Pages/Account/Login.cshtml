@@ -1,0 +1,33 @@
+@page
+@model GameBox.Identity.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Вход";
+}
+<h1 class="auth-card__title">Вход</h1>
+<form method="post" novalidate>
+    <input type="hidden" asp-for="ReturnUrl">
+    <partial name="_FormErrors" />
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.Email">Почта</label>
+        <input class="form-field__input" asp-for="Input.Email" type="email" autocomplete="email" autofocus>
+        <partial name="_FieldErrors" model='"Input.Email"' />
+    </div>
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.Password">Пароль</label>
+        <input class="form-field__input" asp-for="Input.Password" type="password" autocomplete="current-password">
+        <partial name="_FieldErrors" model='"Input.Password"' />
+    </div>
+    <div class="action" role="button" tabindex="0" data-submit>Войти</div>
+</form>
+@if (Model.GoogleEnabled)
+{
+    <div class="auth-card__divider"></div>
+    <form method="post" asp-page="ExternalLogin" asp-route-returnUrl="@Model.ReturnUrl">
+        <input type="hidden" name="provider" value="Google">
+        <div class="action action_secondary" role="button" tabindex="0" data-submit>Войти через Google</div>
+    </form>
+}
+<div class="auth-card__links">
+    <a asp-page="Register" asp-route-returnUrl="@Model.ReturnUrl">Регистрация</a>
+    <a asp-page="ForgotPassword">Забыли пароль?</a>
+</div>

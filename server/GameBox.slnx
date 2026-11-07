@@ -3,10 +3,12 @@
     <Project Path="src/GameBox.Abstractions/GameBox.Abstractions.csproj" />
     <Project Path="src/GameBox.Games.SnowCraft.Module/GameBox.Games.SnowCraft.Module.csproj" />
     <Project Path="src/GameBox.Games.SnowCraft/GameBox.Games.SnowCraft.csproj" />
+    <Project Path="src/GameBox.Identity/GameBox.Identity.csproj" />
     <Project Path="src/GameBox.Server/GameBox.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GameBox.Games.SnowCraft.Tests/GameBox.Games.SnowCraft.Tests.csproj" />
+    <Project Path="tests/GameBox.Identity.Tests/GameBox.Identity.Tests.csproj" />
     <Project Path="tests/GameBox.Server.Tests/GameBox.Server.Tests.csproj" />
   </Folder>
 </Solution>

@@ -4,12 +4,16 @@
 import { GameBoxApiError } from './gamebox-api-error.js';
 
 export class GameBoxApi {
-  /** @param {{ baseUrl?: string, token?: string, nick?: string }} [options] */
+  /**
+   * @param {{ baseUrl?: string, token?: string, nick?: string, auth?: { ensure(): Promise<object> } | null }} [options]
+   * auth — сессия Identity Server: если задана, токены (гостевой и аккаунта) выдаёт Identity, а не сервер игр.
+   */
   constructor(options = {}) {
     this.baseUrl = (options.baseUrl || (typeof location !== 'undefined' ? location.origin : '')).replace(/\/$/, '');
     this.token = options.token || null;
     this.player = null;
     this.nick = options.nick || null;
+    this.auth = options.auth || null;
   }
 
   /** Адрес WebSocket шлюза для билета. */
@@ -18,6 +22,7 @@ export class GameBoxApi {
   }
 
   async request(method, path, body, { signal, auth = true } = {}) {
+    if (auth && this.auth) await this.ensureGuest(); // токен Identity живёт 15 минут: обновляем перед запросом
     const headers = { accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (auth && this.token) headers.authorization = `Bearer ${this.token}`;
@@ -35,6 +40,12 @@ export class GameBoxApi {
 
   /** Гостевой вход: токен выдаётся сразу, без регистрации. */
   async ensureGuest() {
+    if (this.auth) {
+      const t = await this.auth.ensure();
+      this.token = t.token;
+      this.player = t;
+      return t;
+    }
     if (this.token && this.player && Date.parse(this.player.expiresAt) - Date.now() > 60_000) return this.player;
     const r = await this.request('POST', '/api/v1/guest-sessions', { nick: this.nick }, { auth: false });
     this.token = r.token;

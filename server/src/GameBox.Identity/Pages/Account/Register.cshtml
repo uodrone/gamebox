@@ -1,0 +1,47 @@
+@page
+@model GameBox.Identity.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Регистрация";
+}
+<h1 class="auth-card__title">Регистрация</h1>
+<p class="auth-card__lead">Аккаунт нужен, чтобы попадать в таблицы лидеров. Играть можно и гостем.</p>
+<form method="post" novalidate>
+    <input type="hidden" asp-for="ReturnUrl">
+    <partial name="_FormErrors" />
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.Email">Почта</label>
+        <input class="form-field__input" asp-for="Input.Email" type="email" autocomplete="email" autofocus>
+        <partial name="_FieldErrors" model='"Input.Email"' />
+    </div>
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.Nick">Ник</label>
+        <input class="form-field__input" asp-for="Input.Nick" autocomplete="nickname" maxlength="24">
+        <div class="form-field__hint">Его увидят другие игроки. 2–24 символа.</div>
+        <partial name="_FieldErrors" model='"Input.Nick"' />
+    </div>
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.Password">Пароль</label>
+        <input class="form-field__input" asp-for="Input.Password" type="password" autocomplete="new-password" maxlength="128"
+               data-password-policy>
+        <div class="form-field__hint">Не короче 8 символов: заглавная и строчная буквы, цифра и спецсимвол.</div>
+        <partial name="_FieldErrors" model='"Input.Password"' />
+    </div>
+    <div class="form-field">
+        <label class="form-field__label" asp-for="Input.ConfirmPassword">Пароль ещё раз</label>
+        <input class="form-field__input" asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" maxlength="128">
+        <partial name="_FieldErrors" model='"Input.ConfirmPassword"' />
+    </div>
+    <div class="form-field">
+        <label class="form-field form-field_check">
+            <input type="checkbox" asp-for="Input.Consent">
+            <span>Даю согласие на хранение и обработку персональных данных согласно
+                <a href="@Model.PrivacyPolicyUrl" target="_blank" rel="noopener">политике обработки данных</a>.</span>
+        </label>
+        <partial name="_FieldErrors" model='"Input.Consent"' />
+    </div>
+    <div class="action" role="button" tabindex="0" data-submit>Зарегистрироваться</div>
+</form>
+<div class="auth-card__links">
+    <a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">Уже есть аккаунт</a>
+</div>
+<script src="~/js/password-hint.js" asp-append-version="true"></script>

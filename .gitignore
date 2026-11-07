@@ -21,3 +21,8 @@ deploy/rathole/*.toml
 *.swp
 .DS_Store
 Thumbs.db
+
+# письма Identity в режиме разработки (ссылки подтверждения и сброса)
+server/src/GameBox.Identity/mail/
+# ключи подписи токенов
+*.pem

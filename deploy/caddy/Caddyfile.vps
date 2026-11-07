@@ -24,7 +24,10 @@
 	}
 }
 
-# Identity Server (этап 3): тоже через туннель
-# {$IDENTITY_DOMAIN} {
-# 	reverse_proxy rathole-server:7002
-# }
+# Identity Server (OpenIddict): страницы входа и /connect/*, тоже через туннель
+{$IDENTITY_DOMAIN} {
+	reverse_proxy rathole-server:7002 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+}

@@ -77,7 +77,8 @@ export interface GameBoxApi {
   wsUrl(ticket: string): string;
   readonly isGuest: boolean;
   ensureGuest(): Promise<GuestPlayer>;
-  authMethods(): Promise<{ guest: boolean; devAccount: boolean }>;
+  authMethods(): Promise<{ guest: boolean; devAccount: boolean; identity?: string | null; clientId?: string | null }>;
+  auth: { ensure(): Promise<GuestPlayer> } | null;
   devLogin(nick: string): Promise<GuestPlayer>;
   leaderboard(game: string, mode: string, limit?: number): Promise<LeaderboardResponse>;
   createRoom(game: string, mode: string): Promise<RoomTicket>;

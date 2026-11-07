@@ -3,13 +3,12 @@ using GameBox.Server.Features.Auth.Dtos;
 using GameBox.Server.Features.Auth.Services;
 using GameBox.Server.Features.Auth.Validators;
 using GameBox.Server.Shared.Security;
-using Microsoft.AspNetCore.Authentication;
 
 namespace GameBox.Server.Features.Auth;
 
 public static class AuthFeature
 {
-    public static IServiceCollection AddAuthFeature(this IServiceCollection services)
+    public static IServiceCollection AddAuthFeature(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<JwtSigner>();
         services.AddSingleton<NickFilter>();
@@ -18,8 +17,7 @@ public static class AuthFeature
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton<IValidator<GuestLoginRequest>, GuestLoginRequestValidator>();
         services.AddSingleton<IValidator<DevLoginRequest>, DevLoginRequestValidator>();
-        services.AddAuthentication(GameBoxAuthenticationHandler.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, GameBoxAuthenticationHandler>(GameBoxAuthenticationHandler.SchemeName, null);
+        services.AddPlayerAuthentication(configuration);
         services.AddAuthorization();
         return services;
     }

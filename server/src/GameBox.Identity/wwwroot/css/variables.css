@@ -1,0 +1,19 @@
+:root {
+    --gb-bg: #eef5fb;
+    --gb-panel: #ffffff;
+    --gb-ink: #12263f;
+    --gb-muted: #4a6482;
+    --gb-line: #d3e2f0;
+    --gb-accent: #d3281e;
+    --gb-accent-ink: #ffffff;
+    --gb-focus: #2f6fd6;
+    --gb-error: #b42318;
+    --gb-success: #1c7c46;
+    --gb-radius: clamp(10px, 0.6rem + 0.5vw, 16px);
+}
+
+body.auth-page {
+    background: var(--gb-bg);
+    color: var(--gb-ink);
+    font-family: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+}

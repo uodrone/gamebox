@@ -1,0 +1,27 @@
+@page
+@model GameBox.Identity.Pages.Account.DeleteModel
+@{
+    ViewData["Title"] = "Удаление аккаунта";
+}
+<h1 class="auth-card__title">Удаление аккаунта</h1>
+<div class="notice notice_error">Аккаунт будет удалён без возможности восстановления, все сессии завершатся.</div>
+<form method="post" novalidate>
+    <partial name="_FormErrors" />
+    <div class="form-field">
+        @if (Model.HasPassword)
+        {
+            <label class="form-field__label" asp-for="Input.Confirmation">Пароль</label>
+            <input class="form-field__input" asp-for="Input.Confirmation" type="password" autocomplete="current-password">
+        }
+        else
+        {
+            <label class="form-field__label" asp-for="Input.Confirmation">Адрес почты аккаунта</label>
+            <input class="form-field__input" asp-for="Input.Confirmation" type="email">
+        }
+        <partial name="_FieldErrors" model='"Input.Confirmation"' />
+    </div>
+    <div class="action action_danger" role="button" tabindex="0" data-submit>Удалить аккаунт</div>
+</form>
+<div class="auth-card__links">
+    <a href="/">Отмена</a>
+</div>
