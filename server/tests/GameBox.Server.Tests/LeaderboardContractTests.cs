@@ -2,6 +2,8 @@ using GameBox.Server.Features.Leaderboards.Dtos;
 using GameBox.Server.Features.Leaderboards.Services;
 using GameBox.Server.Features.Matches.Dtos;
 using GameBox.Server.Features.Matches.Services;
+using GameBox.Server.Features.Results.Entities;
+using GameBox.Server.Features.Results.Repositories;
 using GameBox.Server.Shared.Persistence;
 using GameBox.Server.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,8 +24,11 @@ public abstract class LeaderboardContractTests
     private Task<SoloScoreOutcome> SaveSoloAsync(string name, long score, int minutes) =>
         Harness.RunAsync(async sp =>
         {
+            // как в SoloResultService: лог ввода и запись таблицы сохраняются одним Unit of Work (FK log_id)
+            var log = new InputLog(Guid.NewGuid(), _game, "solo", Account(name).PlayerId, 7, 1000, 2, 1, (int)score, [1], T0);
+            sp.GetRequiredService<IInputLogRepository>().Add(log);
             var outcome = await sp.GetRequiredService<ILeaderboardService>()
-                .ApplySoloScoreAsync(_game, Account(name), score, T0.AddMinutes(minutes), Guid.NewGuid(), default);
+                .ApplySoloScoreAsync(_game, Account(name), score, T0.AddMinutes(minutes), log.Id, default);
             await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
             return outcome;
         });

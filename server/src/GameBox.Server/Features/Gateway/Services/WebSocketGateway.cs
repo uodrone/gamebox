@@ -121,7 +121,7 @@ public sealed class WebSocketGateway(
         catch (OperationCanceledException)
         {
         }
-        catch (WebSocketException e)
+        catch (Exception e) when (e is WebSocketException or IOException or ObjectDisposedException)
         {
             logger.LogDebug(e, "Чтение из соединения {Id} прервано", connection.Id);
         }

@@ -2,6 +2,7 @@ using GameBox.Server.Features.Games;
 using GameBox.Server.Features.Leaderboards;
 using GameBox.Server.Features.Matches.Repositories;
 using GameBox.Server.Features.Matches.Services;
+using GameBox.Server.Features.Results.Repositories;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Persistence;
 using GameBox.Server.Shared.Security;
@@ -34,6 +35,7 @@ public sealed class PersistenceHarness : IAsyncDisposable
         services.AddLeaderboardsFeature();
         services.AddScoped<IMatchRepository, MatchRepository>();
         services.AddScoped<IMatchService, MatchService>();
+        services.AddScoped<IInputLogRepository, InputLogRepository>();
         _services = services.BuildServiceProvider(validateScopes: true);
     }
 

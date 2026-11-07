@@ -56,7 +56,7 @@ public sealed class ClientConnection(WebSocket socket, string ip, ILogger logger
         catch (OperationCanceledException)
         {
         }
-        catch (WebSocketException e)
+        catch (Exception e) when (e is WebSocketException or IOException or ObjectDisposedException)
         {
             logger.LogDebug(e, "Запись в соединение {Id} прервана", Id);
         }
