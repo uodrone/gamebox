@@ -74,6 +74,13 @@ class MailBox {
     throw new Error(`Нет письма «${subjectPart}» в ${this.dir}`);
   }
 
+  /** Есть ли письмо с такой темой, пришедшее после момента since. */
+  has(subjectPart, since) {
+    return readdirSync(this.dir).filter((f) => f.endsWith('.eml'))
+      .map((f) => join(this.dir, f)).filter((f) => statSync(f).mtimeMs >= since)
+      .some((f) => MailBox.subject(readFileSync(f, 'utf8')).includes(subjectPart));
+  }
+
   static decodeQp(s) {
     if (!/Content-Transfer-Encoding: quoted-printable/i.test(s)) return s;
     return s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
@@ -131,9 +138,36 @@ class IdentitySmoke {
     IdentitySmoke.check(!refresh.ok, 'после сброса пароля прежний refresh-токен отозван');
     const oldPass = await new Browser(identity).submit('/Account/Login', { 'Input.Email': email, 'Input.Password': password });
     IdentitySmoke.check(oldPass.status === 200, 'старый пароль больше не подходит');
-    await IdentitySmoke.authorize(new Browser(identity), identity, email, newPassword);
+    const acc = new Browser(identity);
+    const accTokens = await IdentitySmoke.authorize(acc, identity, email, newPassword);
     IdentitySmoke.check(true, 'вход с новым паролем');
+
+    await IdentitySmoke.accountPage(acc, identity, mail, email, newPassword, accTokens);
     console.log('OK');
+  }
+
+  /** Страница аккаунта: ник, смена пароля; браузер уже вошёл (cookie Identity). */
+  static async accountPage(b, identity, mail, email, password, tokens) {
+    const started = Date.now() - 1000;
+    const home = await (await b.get('/')).text();
+    IdentitySmoke.check(home.includes('Способы входа') && home.includes(email) && home.includes('Дымовой'), 'страница аккаунта: ник, почта, способы входа');
+
+    const nick = await b.submit('/Account/Manage/Nick', { 'Input.Nick': 'Сугроб' });
+    IdentitySmoke.check(nick.status === 302, 'ник сохранён');
+    const afterNick = await (await b.get('/')).text();
+    IdentitySmoke.check(afterNick.includes('Сугроб') && afterNick.includes('Ник изменён'), 'новый ник и уведомление на странице аккаунта');
+    const refreshed = await (await IdentitySmoke.token(identity, { grant_type: 'refresh_token', client_id: 'gamebox-web', refresh_token: tokens.refresh_token })).json();
+    const claims = JSON.parse(Buffer.from(refreshed.access_token.split('.')[1], 'base64url'));
+    IdentitySmoke.check(claims.name === 'Сугроб', 'после обновления токена в игре новый ник');
+
+    const wrong = await b.submit('/Account/Manage/Password', { 'Input.CurrentPassword': 'Wrong!Pass1', 'Input.Password': 'Frost!Bite2028', 'Input.ConfirmPassword': 'Frost!Bite2028' });
+    IdentitySmoke.check(wrong.status === 200, 'смена пароля с неверным текущим отклонена');
+    const changed = await b.submit('/Account/Manage/Password', { 'Input.CurrentPassword': password, 'Input.Password': 'Frost!Bite2028', 'Input.ConfirmPassword': 'Frost!Bite2028' });
+    IdentitySmoke.check(changed.status === 302, 'пароль сменён');
+    IdentitySmoke.check(mail.has('Пароль изменён', started), 'письмо о смене пароля');
+    const revoked = await IdentitySmoke.token(identity, { grant_type: 'refresh_token', client_id: 'gamebox-web', refresh_token: refreshed.refresh_token });
+    IdentitySmoke.check(!revoked.ok, 'после смены пароля прежний refresh-токен отозван');
+    IdentitySmoke.check((await (await b.get('/')).text()).includes('Способы входа'), 'текущий вход на странице аккаунта сохранился');
   }
 
   static async authorize(b, identity, email, password) {

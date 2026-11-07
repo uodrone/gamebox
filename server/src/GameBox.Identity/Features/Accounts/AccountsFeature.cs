@@ -14,6 +14,9 @@ public static class AccountsFeature
     {
         services.AddSingleton<NickPolicy>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IAccountSettingsService, AccountSettingsService>();
+        services.AddSingleton<IValidator<ChangeNickRequest>, ChangeNickRequestValidator>();
+        services.AddSingleton<IValidator<ChangePasswordRequest>, ChangePasswordRequestValidator>();
         services.AddSingleton<IValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddSingleton<IValidator<LoginRequest>, LoginRequestValidator>();
         services.AddSingleton<IValidator<ForgotPasswordRequest>, ForgotPasswordRequestValidator>();

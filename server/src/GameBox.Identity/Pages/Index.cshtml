@@ -3,10 +3,81 @@
 @{
     ViewData["Title"] = "Аккаунт";
 }
-@if (Model.CurrentUser is { } user)
+@if (Model.Profile is { } profile)
 {
-    <h1 class="auth-card__title">@user.Nick</h1>
-    <p class="auth-card__lead">@user.Email</p>
+    <h1 class="auth-card__title">Аккаунт</h1>
+    @if (!string.IsNullOrEmpty(Model.Status))
+    {
+        <div class="notice notice_success" role="status">@Model.Status</div>
+    }
+
+    <section class="account-section">
+        <h2 class="account-section__title">Профиль</h2>
+        <div class="account-section__row">
+            <div>
+                <div class="account-section__label">Ник</div>
+                <div class="account-section__value">@profile.Nick</div>
+            </div>
+            <a class="account-section__action" asp-page="/Account/Manage/Nick">Изменить</a>
+        </div>
+        @if (profile.Email is not null)
+        {
+            <div class="account-section__row">
+                <div>
+                    <div class="account-section__label">Почта</div>
+                    <div class="account-section__value">@profile.Email</div>
+                </div>
+            </div>
+        }
+        <div class="account-section__row">
+            <div>
+                <div class="account-section__label">Аккаунт создан</div>
+                <div class="account-section__value">@profile.CreatedAt.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="account-section">
+        <h2 class="account-section__title">Способы входа</h2>
+        <div class="account-section__row">
+            <div>
+                <div class="account-section__label">Пароль</div>
+                <div class="account-section__value">@(profile.HasPassword ? "задан" : "не задан")</div>
+            </div>
+            <a class="account-section__action" asp-page="/Account/Manage/Password">@(profile.HasPassword ? "Сменить" : "Задать")</a>
+        </div>
+        @foreach (var login in profile.Logins)
+        {
+            <div class="account-section__row">
+                <div>
+                    <div class="account-section__label">@login.DisplayName</div>
+                    <div class="account-section__value">привязан</div>
+                </div>
+                @if (profile.CanRemoveLogin)
+                {
+                    <form method="post" asp-page="/Account/Manage/Logins" asp-page-handler="Remove">
+                        <input type="hidden" name="provider" value="@login.Provider">
+                        <input type="hidden" name="providerKey" value="@login.ProviderKey">
+                        <div class="account-section__action" role="button" tabindex="0" data-submit>Отвязать</div>
+                    </form>
+                }
+            </div>
+        }
+        @if (Model.GoogleEnabled && !Model.GoogleLinked)
+        {
+            <div class="account-section__row">
+                <div>
+                    <div class="account-section__label">Google</div>
+                    <div class="account-section__value">не привязан</div>
+                </div>
+                <form method="post" asp-page="/Account/Manage/Logins" asp-page-handler="Link">
+                    <input type="hidden" name="provider" value="Google">
+                    <div class="account-section__action" role="button" tabindex="0" data-submit>Привязать</div>
+                </form>
+            </div>
+        }
+    </section>
+
     <div class="auth-card__links">
         <a asp-page="/Account/Logout">Выйти</a>
         <a asp-page="/Account/Delete">Удалить аккаунт</a>

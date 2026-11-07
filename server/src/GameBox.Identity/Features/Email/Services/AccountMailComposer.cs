@@ -29,18 +29,26 @@ public sealed class AccountMailComposer(IOptions<EmailOptions> options)
             "Задать новый пароль", link,
             "Если вы не запрашивали сброс, ничего делать не нужно: пароль останется прежним.");
 
-    private MimeMessage Compose(string to, string subject, string greeting, string text, string action, string link, string footer)
+    /// <summary>Уведомление о смене пароля: если это сделал не владелец, он узнает и восстановит доступ.</summary>
+    public MimeMessage PasswordChanged(string to) =>
+        Compose(to, "Пароль изменён — GameBox",
+            "Здравствуйте!",
+            "Пароль вашего аккаунта GameBox только что изменён, сессии на других устройствах завершены.",
+            null, null,
+            "Если это были не вы, восстановите доступ через «Забыли пароль?» на странице входа.");
+
+    private MimeMessage Compose(string to, string subject, string greeting, string text, string? action, string? link, string footer)
     {
         var o = options.Value;
         var message = new MimeMessage { Subject = subject };
         message.From.Add(new MailboxAddress(o.FromName, o.FromAddress));
         message.To.Add(MailboxAddress.Parse(to));
-        var href = WebUtility.HtmlEncode(link);
+        var button = link is null ? "" : $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">{WebUtility.HtmlEncode(action)}</a></p>";
         var body = new BodyBuilder
         {
-            TextBody = $"{greeting}\n\n{text}\n{link}\n\n{footer}\n",
+            TextBody = link is null ? $"{greeting}\n\n{text}\n\n{footer}\n" : $"{greeting}\n\n{text}\n{link}\n\n{footer}\n",
             HtmlBody = $"<p>{WebUtility.HtmlEncode(greeting)}</p><p>{WebUtility.HtmlEncode(text)}</p>" +
-                       $"<p><a href=\"{href}\">{WebUtility.HtmlEncode(action)}</a></p>" +
+                       button +
                        $"<p style=\"color:#4a6482\">{WebUtility.HtmlEncode(footer)}</p>",
         };
         message.Body = body.ToMessageBody();

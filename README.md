@@ -37,7 +37,7 @@ cd server/src/GameBox.Server && dotnet run
 cd server/src/GameBox.Identity && dotnet run      # http://localhost:5090
 ```
 
-В Development GameBox сам находит Identity (`GameBox:IdentityAuthority` в `appsettings.Development.json`): на странице игры появляется «Войти» — окно со страницами входа, регистрации и сброса пароля. Без строки подключения `Identity` база в памяти; письма (подтверждение адреса, сброс пароля) пишутся файлами `.eml` в `server/src/GameBox.Identity/mail/` (в git не попадают), в Docker — в Mailpit (http://localhost:8025). Ключи подписи в разработке временные; в продакшене — PEM-файлы `signing.pem` и `encryption.pem`. Вход через Google появляется, когда заданы `Authentication:Google:ClientId` и `ClientSecret`.
+В Development GameBox сам находит Identity (`GameBox:IdentityAuthority` в `appsettings.Development.json`): на странице игры появляется «Войти» — окно со страницами входа, регистрации и сброса пароля. После входа рядом появляется ссылка «Аккаунт» — страница Identity (`/`), где можно сменить ник и пароль (или задать первый пароль аккаунту, созданному через Google), привязать и отвязать Google (последний способ входа отвязать нельзя), выйти и удалить аккаунт. После смены пароля сессии на других устройствах завершаются, на почту приходит уведомление; новый ник попадает в токены игры при ближайшем обновлении (до 15 минут). Без строки подключения `Identity` база в памяти; письма (подтверждение адреса, сброс пароля) пишутся файлами `.eml` в `server/src/GameBox.Identity/mail/` (в git не попадают), в Docker — в Mailpit (http://localhost:8025). Ключи подписи в разработке временные; в продакшене — PEM-файлы `signing.pem` и `encryption.pem`. Вход через Google появляется, когда заданы `Authentication:Google:ClientId` и `ClientSecret`.
 
 Как это работает: гость получает токен сразу (`grant_type=urn:gamebox:grant-type:guest`), вход аккаунтом — Authorization Code + PKCE во всплывающем окне, результат возвращается странице `auth/callback.html` через `postMessage`. Access-токен JWT RS256 на 15 минут с claims `sub`, `name`, `player_type` и аудиторией `gamebox`; GameBox проверяет его локально по JWKS. Собственные HS256-токены GameBox остаются для билетов комнат и для работы без Identity.
 
@@ -85,7 +85,7 @@ cd server && dotnet test GameBox.slnx          # C#-симуляция, пров
 # без того и другого они пропускаются
 cd frontend && npm run typecheck               # строгий TypeScript
 node tools/smoke/duel-smoke.mjs                # дуэль на запущенном сервере
-node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход по коду с PKCE → токен в GameBox → сброс пароля
+node tools/smoke/identity-smoke.mjs            # регистрация → письмо → вход по коду с PKCE → токен в GameBox → сброс пароля → страница аккаунта
 ```
 
 Изменили симуляцию — перегенерируйте векторы (`npm run vectors` в `games/snowcraft/client`) и убедитесь, что C#-порт их проходит.

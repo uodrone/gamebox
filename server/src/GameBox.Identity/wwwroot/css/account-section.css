@@ -1,0 +1,50 @@
+.account-section {
+    margin-bottom: clamp(14px, 1.5vw, 22px);
+}
+
+.account-section__title {
+    margin: 0 0 clamp(6px, 0.8vw, 10px);
+    font-size: clamp(0.8125rem, 0.78rem + 0.15vw, 0.875rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--gb-muted);
+}
+
+.account-section__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(8px, 1vw, 16px);
+    padding: clamp(8px, 0.5rem + 0.3vw, 12px) 0;
+    border-top: 1px solid var(--gb-line);
+}
+
+.account-section__label {
+    font-size: 13px;
+    color: var(--gb-muted);
+}
+
+.account-section__value {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.account-section__action {
+    flex-shrink: 0;
+    color: var(--gb-accent);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--gb-focus);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+}

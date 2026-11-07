@@ -1,0 +1,10 @@
+@page
+@model GameBox.Identity.Pages.Account.Manage.LoginsModel
+@{
+    ViewData["Title"] = "Способы входа";
+}
+<h1 class="auth-card__title">Способы входа</h1>
+<div class="notice notice_error" role="alert">@Model.Error</div>
+<div class="auth-card__links">
+    <a asp-page="/Index">Вернуться в аккаунт</a>
+</div>

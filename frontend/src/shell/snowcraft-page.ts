@@ -71,6 +71,7 @@ export class SnowCraftPage {
     loginNick: SnowCraftPage.$<HTMLInputElement>('#login-nick'),
     leaderboard: SnowCraftPage.$('#leaderboard'),
     account: SnowCraftPage.$('#btn-account'),
+    accountPage: SnowCraftPage.$<HTMLAnchorElement>('#link-account'),
   };
 
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
@@ -127,6 +128,8 @@ export class SnowCraftPage {
       // токены выдаёт Identity Server: гость — сразу, аккаунт — во всплывающем окне (ТЗ 5)
       const client = new IdentityClient(methods.identity, methods.clientId ?? 'gamebox-web', `${window.location.origin}/auth/callback.html`);
       this.identity = new PlayerSession(client, this.session);
+      // страница аккаунта Identity: ник, пароль, способы входа, удаление
+      this.el.accountPage.href = methods.identity;
       this.api.auth = this.identity;
       if (this.session.tokens) this.api.player = this.session.tokens;
     }
@@ -312,6 +315,7 @@ export class SnowCraftPage {
   private updateLogin(): void {
     this.el.login.hidden = this.identity !== null || !this.devAccounts || !this.api.isGuest;
     this.el.account.hidden = this.identity === null;
+    this.el.accountPage.hidden = this.identity === null || this.api.isGuest;
     this.el.account.textContent = this.api.isGuest ? PageText.signIn : PageText.signOut;
   }
 
