@@ -113,6 +113,14 @@ jobs:
           # источник данных Grafana действительно ходит в Prometheus: запрос панели возвращает ряды сервера игр
           curl -sf -u admin:admin -H 'content-type: application/json' http://localhost:3000/api/ds/query             -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"gamebox_rooms_active","instant":true}]}'             | grep -q 'gamebox_rooms_active'
           docker rm -f grafana prometheus gamebox
+      - name: Диагностика мониторинга при сбое
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs gamebox 2>&1 | tail -40 || true
+          docker logs prometheus 2>&1 | tail -20 || true
+          curl -s http://localhost:9090/api/v1/targets || true
+          docker run --rm --network mon curlimages/curl:8.11.1 -s -m 5 http://gamebox:8080/metrics | head -20 || true
       - name: Синтаксис Caddyfile прокси и разработки
         run: |
           for f in Caddyfile.vps Caddyfile.dev; do
