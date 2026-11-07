@@ -1,0 +1,11 @@
+# Alertmanager без отправки: TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID не заданы (разработка).
+# Алерты всё равно видны в интерфейсе Alertmanager и Prometheus.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: silent
+  group_by: [alertname, job]
+
+receivers:
+  - name: silent

@@ -1,0 +1,45 @@
+# Alertmanager: алерты Prometheus → Telegram-бот. Значения __…__ подставляет start.sh из переменных окружения
+# (Alertmanager сам не читает переменные), готовый файл живёт только внутри контейнера.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: telegram-warning
+  # один сбой — одно сообщение, а не по сообщению на каждый ряд
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: telegram-critical
+      repeat_interval: 4h
+
+# пока сервис недоступен, предупреждения о его задержках и ошибках не шлём — причина одна
+inhibit_rules:
+  - source_matchers: ['alertname="ServiceDown"']
+    target_matchers: ['severity="warning"']
+
+receivers:
+  - name: telegram-critical
+    telegram_configs:
+      - api_url: '__TELEGRAM_API_URL__'
+        bot_token: '__TELEGRAM_BOT_TOKEN__'
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: HTML
+        message: '{{ template "gamebox.telegram" . }}'
+        send_resolved: true
+
+  - name: telegram-warning
+    telegram_configs:
+      - api_url: '__TELEGRAM_API_URL__'
+        bot_token: '__TELEGRAM_BOT_TOKEN__'
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: HTML
+        message: '{{ template "gamebox.telegram" . }}'
+        send_resolved: true
+        # предупреждения приходят без звука
+        disable_notifications: true
+
+templates:
+  - /etc/alertmanager/templates/*.tmpl

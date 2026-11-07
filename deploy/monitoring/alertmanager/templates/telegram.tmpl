@@ -1,0 +1,12 @@
+{{/* Сообщение в Telegram (parse_mode HTML): что случилось, подробности, с какого времени (UTC). */}}
+{{ define "gamebox.telegram" -}}
+{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}🔴{{ else }}🟠{{ end }}{{ else }}✅{{ end }} <b>{{ .CommonLabels.alertname | html }}</b>{{ if eq .Status "resolved" }} — решено{{ end }}
+{{ range .Alerts }}
+{{ .Annotations.summary | html }}
+{{- if and (eq .Status "firing") .Annotations.description }}
+<i>{{ .Annotations.description | html }}</i>
+{{- end }}
+{{ if eq .Status "firing" }}с {{ .StartsAt.UTC.Format "02.01 15:04" }} UTC{{ else }}до {{ .EndsAt.UTC.Format "02.01 15:04" }} UTC{{ end }}
+{{ end -}}
+GameBox · Grafana → «GameBox — обзор»
+{{- end }}

@@ -101,7 +101,23 @@ GameBox и Identity устроены одинаково: домены (`Features
 
 **Prometheus и Grafana** (`deploy/monitoring`) входят во внутренний контур и dev-compose. Prometheus собирает `/metrics` GameBox и Identity по внутренней сети (хранение — `PROMETHEUS_RETENTION`, по умолчанию 30 дней), Grafana поднимается с готовым источником данных и дашбордом «GameBox — обзор»: доступность, комнаты и соединения, RTT и шаг симуляции (p50/p95/p99), отказы и обрывы по причинам, трафик WebSocket, проверки соло, HTTP (запросы, доля 5xx, p95 по маршрутам), процессор, память, GC и пул потоков .NET. Во внутреннем контуре оба слушают только `127.0.0.1` (Grafana — `:3000`, вход `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` из `.env`), снаружи — через SSH-туннель: `ssh -L 3000:127.0.0.1:3000 сервер`. В dev-compose: Grafana http://localhost:3000 (просмотр без входа), Prometheus http://localhost:9090.
 
-Алерты (`deploy/monitoring/prometheus/rules`): сервис недоступен, больше 5% ответов 5xx, p95 шага симуляции выше 8 мс, p95 RTT игроков выше 200 мс, частые обрывы соединений, всплеск отклонённых соло-результатов. Они видны в Prometheus и Grafana; рассылку (почта, Telegram) подключает Alertmanager — его в compose пока нет. Тест `MonitoringConfigTests` следит, чтобы панели и алерты ссылались только на существующие метрики.
+Алерты (`deploy/monitoring/prometheus/rules`): сервис недоступен, больше 5% ответов 5xx, p95 шага симуляции выше 8 мс, p95 RTT игроков выше 200 мс, частые обрывы соединений, всплеск отклонённых соло-результатов. Тест `MonitoringConfigTests` следит, чтобы панели и алерты ссылались только на существующие метрики.
+
+### Уведомления в Telegram
+
+Сработавший алерт Prometheus передаёт в Alertmanager, а тот — сообщением вашего бота в Telegram: 🔴 критичные (сервис недоступен, много 5xx) со звуком и напоминанием раз в 4 часа, 🟠 предупреждения без звука и раз в 12 часов, ✅ «решено», когда проблема ушла. Пока сервис недоступен, предупреждения о нём не шлются (причина одна). Серверу нужен только исходящий доступ к `api.telegram.org`.
+
+1. В Telegram напишите @BotFather → `/newbot` → получите токен вида `123456789:AA…`.
+2. Напишите своему боту любое сообщение (или добавьте его в группу дежурных и напишите там).
+3. Узнайте id чата: откройте `https://api.telegram.org/bot<ТОКЕН>/getUpdates` и возьмите `message.chat.id` (у групп он отрицательный).
+4. Впишите в `.env` внутреннего контура `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` и перезапустите: `docker compose --env-file ../../.env -f compose.yml up -d alertmanager` (из `deploy/internal`). В журнале Alertmanager появится «Уведомления в Telegram включены».
+5. Проверка — тестовый алерт, сообщение придёт примерно через 30 секунд:
+
+```bash
+docker compose -f deploy/internal/compose.yml exec alertmanager amtool alert add TestAlert severity=warning   --annotation=summary="Проверка уведомлений GameBox" --alertmanager.url=http://localhost:9093
+```
+
+Без токена Alertmanager работает «тихо»: алерты видны в его интерфейсе (`127.0.0.1:9093`, в dev — http://localhost:9093), но никуда не уходят. Конфигурация — `deploy/monitoring/alertmanager` (маршруты, шаблон сообщения `templates/telegram.tmpl`); токен подставляется при запуске контейнера и в репозиторий не попадает.
 
 ## Проверки
 

@@ -113,6 +113,31 @@ jobs:
           # источник данных Grafana действительно ходит в Prometheus: запрос панели возвращает ряды сервера игр
           curl -sf -u admin:admin -H 'content-type: application/json' http://localhost:3000/api/ds/query             -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"gamebox_rooms_active","instant":true}]}'             | grep -q 'gamebox_rooms_active'
           docker rm -f grafana prometheus gamebox
+      - name: Alertmanager — конфигурация и доставка алерта в Telegram (фиктивный API)
+        run: |
+          sed -e 's|__TELEGRAM_BOT_TOKEN__|123456:ci-token|' -e 's|__TELEGRAM_CHAT_ID__|-1001|' -e 's|__TELEGRAM_API_URL__|http://faketg:8080|' \
+            deploy/monitoring/alertmanager/alertmanager.yml > /tmp/am.yml
+          docker run --rm -v /tmp/am.yml:/c/am.yml:ro -v "$PWD/deploy/monitoring/alertmanager/templates:/etc/alertmanager/templates:ro" \
+            --entrypoint amtool prom/alertmanager:v0.28.1 check-config /c/am.yml
+          docker run --rm -v "$PWD/deploy/monitoring/alertmanager:/etc/alertmanager:ro" --entrypoint amtool prom/alertmanager:v0.28.1 \
+            check-config /etc/alertmanager/alertmanager.silent.yml
+          # как выглядит сообщение (тестовые данные amtool): жирное имя алерта и время
+          docker run --rm -v "$PWD/deploy/monitoring/alertmanager/templates:/t:ro" --entrypoint amtool prom/alertmanager:v0.28.1 \
+            template render --template.glob='/t/*.tmpl' --template.text='{{ template "gamebox.telegram" . }}' | tee /tmp/msg.txt
+          grep -q '<b>' /tmp/msg.txt && grep -q 'UTC' /tmp/msg.txt
+          docker network create tg
+          docker run -d --name faketg --network tg -v "$PWD/tools/ci/fake-telegram.py:/fake.py:ro" python:3.13-alpine python -u /fake.py
+          docker run -d --name alertmanager --network tg -p 9093:9093 \
+            -e TELEGRAM_BOT_TOKEN=123456:ci-token -e TELEGRAM_CHAT_ID=-1001 -e TELEGRAM_API_URL=http://faketg:8080 \
+            -v "$PWD/deploy/monitoring/alertmanager:/etc/alertmanager:ro" --entrypoint /bin/sh prom/alertmanager:v0.28.1 /etc/alertmanager/start.sh
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:9093/-/ready && break; sleep 1; done
+          docker logs alertmanager 2>&1 | grep -q 'Уведомления в Telegram включены'
+          curl -sf -X POST -H 'content-type: application/json' http://localhost:9093/api/v2/alerts \
+            -d '[{"labels":{"alertname":"ServiceDown","severity":"critical","job":"gamebox"},"annotations":{"summary":"gamebox недоступен","description":"Проверка доставки из CI"}}]'
+          for i in $(seq 1 40); do docker logs faketg 2>&1 | grep -q 'sendMessage' && break; sleep 2; done
+          docker logs faketg
+          docker logs faketg 2>&1 | grep 'bot123456:ci-token/sendMessage' | grep 'ServiceDown' | grep -q -- '-1001'
+          docker rm -f alertmanager faketg
       - name: Диагностика мониторинга при сбое
         if: failure()
         run: |
@@ -120,6 +145,8 @@ jobs:
           docker logs gamebox 2>&1 | tail -40 || true
           docker logs prometheus 2>&1 | tail -20 || true
           curl -s http://localhost:9090/api/v1/targets || true
+          docker logs alertmanager 2>&1 | tail -30 || true
+          docker logs faketg 2>&1 | tail -30 || true
           docker run --rm --network mon curlimages/curl:8.11.1 -s -m 5 http://gamebox:8080/metrics | head -20 || true
       - name: Синтаксис Caddyfile прокси и разработки
         run: |
