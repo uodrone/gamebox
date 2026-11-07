@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="gamebox-api" content="">
+<title>SnowCraft — GameBox</title>
+<link rel="stylesheet" href="../../assets/platform.css">
+</head>
+<body class="game-page">
+<main id="app" class="app">
+  <header class="game-head">
+    <a class="brand" href="../../" target="_top">GameBox</a>
+    <h1>SnowCraft</h1>
+    <span id="nick" class="nick"></span>
+  </header>
+
+  <section id="menu" class="menu" aria-label="Выбор режима">
+    <p class="lead">Снежная битва: перетащите своего мальчика, наберите силу броска и отпустите кнопку.</p>
+    <div class="modes">
+      <button id="btn-solo" class="mode" type="button">
+        <strong>С компьютером</strong>
+        <span>20 раундов, соперников всё больше</span>
+      </button>
+      <button id="btn-friend" class="mode" type="button">
+        <strong>Пригласить друга</strong>
+        <span>Дуэль 3 на 3 по ссылке</span>
+      </button>
+      <button id="btn-quick" class="mode" type="button">
+        <strong>Быстрая игра</strong>
+        <span>Случайный соперник</span>
+      </button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <button id="btn-cancel" class="link" type="button" hidden>Отменить поиск</button>
+  </section>
+
+  <section id="stage" class="stage" hidden>
+    <div class="stage-bar">
+      <button id="btn-back" class="link" type="button">← Меню</button>
+      <div id="invite" class="invite" hidden>
+        <input id="invite-url" type="text" readonly aria-label="Ссылка-приглашение">
+        <button id="btn-copy" type="button">Копировать</button>
+      </div>
+    </div>
+    <div id="game" class="game"></div>
+    <p id="result" class="result" role="status" aria-live="polite" hidden></p>
+  </section>
+</main>
+<script src="../../assets/snowcraft-platform.min.js"></script>
+<script src="../../assets/snowcraft-page.js"></script>
+</body>
+</html>

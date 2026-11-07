@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameBox — браузерные игры</title>
+<link rel="stylesheet" href="assets/platform.css">
+</head>
+<body>
+<main class="catalog">
+  <header class="catalog-head">
+    <p class="brand">GameBox</p>
+    <h1>Браузерные игры</h1>
+    <p class="lead">Играйте одни, с другом по ссылке или со случайным соперником. Любую игру можно встроить на свой сайт.</p>
+  </header>
+  <ul class="cards">
+    <li class="card">
+      <a href="games/snowcraft/">
+        <span class="card-art" aria-hidden="true">❄</span>
+        <strong>SnowCraft</strong>
+        <span>Снежная битва: соло против компьютера и дуэль 3 на 3.</span>
+      </a>
+    </li>
+    <li class="card card-soon" aria-disabled="true">
+      <span class="card-art" aria-hidden="true">＋</span>
+      <strong>Скоро</strong>
+      <span>Новые игры подключаются модулями платформы.</span>
+    </li>
+  </ul>
+  <section class="embed-help">
+    <h2>Встроить на сайт</h2>
+    <pre><code>&lt;div data-gamebox-game="snowcraft" data-gamebox-site="КЛЮЧ_САЙТА"&gt;&lt;/div&gt;
+&lt;script src="https://ПЛАТФОРМА/embed.js" defer&gt;&lt;/script&gt;</code></pre>
+    <p>Пример: <a href="embed-demo.html">страница стороннего сайта со встроенной игрой</a>.</p>
+  </section>
+</main>
+</body>
+</html>

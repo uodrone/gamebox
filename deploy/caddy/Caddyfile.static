@@ -1,0 +1,28 @@
+# Статика Frontend (контейнер frontend). Заголовок frame-ancestors строится по публичному ключу сайта
+# из параметра ?site= (ТЗ 6). Регистрация сайтов на старте — вручную, здесь.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	map {query.site} {frame_ancestors} {
+		# ключ           разрешённые сайты-встройщики
+		dev-demo         "'self' http://localhost:5080"
+		default          "'self'"
+	}
+
+	@games path /games/*
+	header @games Content-Security-Policy "frame-ancestors {frame_ancestors}"
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+
+	# неизменяемые сборки игр можно кешировать долго
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=300"
+
+	file_server
+}

@@ -1,0 +1,34 @@
+# Локальная разработка в контейнерах (Docker Desktop + WSL2 на Windows): всё на одной машине, без туннеля.
+# Запуск из корня репозитория: docker compose -f deploy/dev/compose.yml up --build
+# Без контейнеров: dotnet run в server/src/GameBox.Server (статика берётся из frontend/dist).
+name: gamebox-dev
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: dev-postgres
+      GAMEBOX_DB_PASSWORD: dev-gamebox
+      IDENTITY_DB_PASSWORD: dev-identity
+    volumes:
+      - ../internal/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports: ["5432:5432"]
+
+  gamebox:
+    build:
+      context: ../..
+      dockerfile: server/src/GameBox.Server/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GameBox__TokenSecret: dev-only-secret-change-me-0123456789abcdef
+      GameBox__AllowedOrigins__0: http://localhost:8081
+    ports: ["8080:8080"]
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    volumes:
+      - ../caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+    depends_on: [gamebox]
+    ports: ["8081:8080"]

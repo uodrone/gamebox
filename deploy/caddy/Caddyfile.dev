@@ -1,0 +1,19 @@
+# Разработка в контейнерах: статика + API/WebSocket GameBox на одном origin (как в продакшене за прокси).
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	@api path /api/* /ws /healthz
+	reverse_proxy @api gamebox:8080
+
+	root * /srv
+	map {query.site} {frame_ancestors} {
+		dev-demo "'self' http://localhost:8081"
+		default  "'self'"
+	}
+	@games path /games/*
+	header @games Content-Security-Policy "frame-ancestors {frame_ancestors}"
+	file_server
+}

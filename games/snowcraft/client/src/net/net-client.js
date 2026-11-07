@@ -1,0 +1,114 @@
+// WebSocket-клиент комнаты: heartbeat (ping/pong) и автоматическое переподключение по билету
+// в течение grace-периода (FR-5). Сообщения раздаются обработчикам по типу.
+
+export class NetClient {
+  static PING_MS = 5000;
+  static RETRY_MS = [500, 1000, 2000, 3000, 5000];
+
+  /**
+   * @param {string} url адрес /ws?ticket=…
+   * @param {{ graceMs?: number, WebSocketImpl?: typeof WebSocket }} [options]
+   */
+  constructor(url, options = {}) {
+    this.url = url;
+    this.graceMs = options.graceMs || 30_000;
+    this.WebSocketImpl = options.WebSocketImpl || globalThis.WebSocket;
+    this.handlers = new Map();
+    this.ws = null;
+    this.closedByUs = false;
+    this.finished = false;
+    this.lostAt = 0;
+    this.attempt = 0;
+    this.rtt = 0;
+    this.pingTimer = 0;
+    this.retryTimer = 0;
+  }
+
+  /** Подписка на тип сообщения ('welcome', 'snap', …) или служебное событие ('open', 'lost', 'gone'). */
+  on(type, fn) {
+    if (!this.handlers.has(type)) this.handlers.set(type, []);
+    this.handlers.get(type).push(fn);
+    return this;
+  }
+
+  emit(type, data) {
+    for (const fn of this.handlers.get(type) || []) {
+      try { fn(data); } catch (err) { console.error('SnowCraft net handler', type, err); }
+    }
+  }
+
+  connect() {
+    this.closedByUs = false;
+    const ws = new this.WebSocketImpl(this.url);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempt = 0;
+      this.lostAt = 0;
+      this.startPing();
+      this.emit('open');
+    };
+    ws.onmessage = (e) => this.onMessage(e.data);
+    ws.onclose = (e) => this.onClose(e);
+    ws.onerror = () => { /* за ним всегда следует close */ };
+  }
+
+  onMessage(raw) {
+    let msg;
+    try { msg = JSON.parse(raw); } catch (err) { return; }
+    if (!msg || typeof msg.t !== 'string') return;
+    if (msg.t === 'pong' && msg.d && typeof msg.d.n === 'number') this.rtt = Math.round(performance.now() - msg.d.n);
+    if (msg.t === 'end' || msg.t === 'bye') this.finished = true;
+    this.emit(msg.t, msg.d);
+  }
+
+  onClose(e) {
+    this.stopPing();
+    if (this.closedByUs || this.finished) {
+      this.emit('gone', { code: e.reason || 'closed' });
+      return;
+    }
+    // 4xx-подобные причины закрытия от сервера не лечатся переподключением
+    if (['replaced', 'room_closed', 'rate_limited', 'message_too_big'].includes(e.reason)) {
+      this.finished = true;
+      this.emit('gone', { code: e.reason });
+      return;
+    }
+    if (!this.lostAt) this.lostAt = performance.now();
+    const elapsed = performance.now() - this.lostAt;
+    if (elapsed > this.graceMs) {
+      this.emit('gone', { code: 'network' });
+      return;
+    }
+    this.emit('lost', { elapsed, graceMs: this.graceMs });
+    const delay = NetClient.RETRY_MS[Math.min(this.attempt++, NetClient.RETRY_MS.length - 1)];
+    this.retryTimer = setTimeout(() => this.connect(), delay);
+  }
+
+  send(t, d) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d === undefined ? { t } : { t, d }));
+  }
+
+  startPing() {
+    this.stopPing();
+    this.send('ping', { n: performance.now() });
+    this.pingTimer = setInterval(() => this.send('ping', { n: performance.now() }), NetClient.PING_MS);
+  }
+
+  stopPing() {
+    clearInterval(this.pingTimer);
+    this.pingTimer = 0;
+  }
+
+  /** Выйти из комнаты (сервер засчитает уход) и закрыть соединение. */
+  leave() {
+    this.send('leave');
+    this.close();
+  }
+
+  close() {
+    this.closedByUs = true;
+    clearTimeout(this.retryTimer);
+    this.stopPing();
+    if (this.ws && this.ws.readyState <= 1) this.ws.close(1000, 'bye');
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сайт-встройщик — демо</title>
+<style>
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; background: #fbf7ef; color: #2b2118; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  .log { font: 13px/1.5 ui-monospace, Consolas, monospace; background: #fff; border: 1px solid #e6dccb; border-radius: 8px; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Блог «Зимние выходные»</h1>
+  <p>Это имитация стороннего сайта. Ниже — игра, встроенная одним скриптом. Ссылка «Пригласить друга» ведёт обратно на эту страницу с параметром <code>sc_room</code>.</p>
+  <div id="snowcraft" data-gamebox-game="snowcraft" data-gamebox-site="dev-demo" data-gamebox-height="560"></div>
+  <h2>События игры (postMessage)</h2>
+  <div id="log" class="log"></div>
+</main>
+<script src="embed.js" defer></script>
+<script>
+  class DemoEventLog {
+    constructor(host, out) {
+      this.out = out;
+      for (const t of ['ready', 'matchStart', 'matchEnd', 'result', 'invite']) {
+        host.addEventListener('gamebox:' + t, (e) => this.write(e.detail));
+      }
+    }
+
+    write(detail) {
+      this.out.textContent += new Date().toLocaleTimeString() + '  ' + JSON.stringify(detail) + '\n';
+    }
+  }
+  new DemoEventLog(document.getElementById('snowcraft'), document.getElementById('log'));
+</script>
+</body>
+</html>

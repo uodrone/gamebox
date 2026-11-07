@@ -1,0 +1,46 @@
+# VPS в российском дата-центре (ТЗ 10, 18.2): обратный прокси с Let's Encrypt, сервер туннеля, статика Frontend.
+# Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/vps)
+name: gamebox-vps
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?задайте в .env}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?задайте в .env}
+      GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
+      IDENTITY_DOMAIN: ${IDENTITY_DOMAIN:-}
+    volumes:
+      - ../caddy/Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [frontend, rathole-server]
+    networks: [edge]
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    networks: [edge]
+
+  rathole-server:
+    image: rapiz1/rathole:v0.5.0
+    restart: unless-stopped
+    command: ["--server", "/config/server.toml"]
+    ports:
+      - "2333:2333" # сюда подключается клиент туннеля из внутренней сети
+    volumes:
+      - ../rathole/server.toml:/config/server.toml:ro
+    networks: [edge]
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:

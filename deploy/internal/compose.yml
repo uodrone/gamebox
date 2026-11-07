@@ -1,0 +1,52 @@
+# Внутренний контур (ТЗ 18.2): GameBoxServer, PostgreSQL 15, клиент туннеля. Входящих портов наружу нет.
+# Запуск: docker compose --env-file ../../.env -f compose.yml up -d   (из каталога deploy/internal)
+name: gamebox-internal
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?задайте в .env}
+      GAMEBOX_DB_PASSWORD: ${GAMEBOX_DB_PASSWORD:?задайте в .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?задайте в .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+
+  gamebox:
+    build:
+      context: ../..
+      dockerfile: server/src/GameBox.Server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GameBox__TokenSecret: ${GAMEBOX_TOKEN_SECRET:?задайте в .env}
+      GameBox__AllowedOrigins__0: https://${PLATFORM_DOMAIN:?задайте в .env}
+      GameBox__TrustedProxies__0: ${TUNNEL_PROXY_IP:-}
+      ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=${GAMEBOX_DB_PASSWORD}
+    networks: [internal]
+
+  tunnel:
+    image: rapiz1/rathole:v0.5.0
+    restart: unless-stopped
+    command: ["--client", "/config/client.toml"]
+    volumes:
+      - ../rathole/client.toml:/config/client.toml:ro
+    depends_on: [gamebox]
+    networks: [internal]
+
+volumes:
+  pgdata:
+
+networks:
+  internal:

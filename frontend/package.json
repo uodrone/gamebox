@@ -1,0 +1,16 @@
+{
+  "name": "gamebox-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GameBox Frontend: оболочка платформы, страницы игр и загрузчик встраивания",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

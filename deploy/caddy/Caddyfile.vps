@@ -1,0 +1,30 @@
+# Обратный прокси на VPS (ТЗ 10): HTTPS и WSS с сертификатами Let's Encrypt, трафик к GameBox — в туннель.
+# Домены задаются в .env: PLATFORM_DOMAIN, GAMEBOX_DOMAIN, IDENTITY_DOMAIN.
+{
+	email {$ACME_EMAIL}
+}
+
+# Статика платформы и игр (не через туннель)
+{$PLATFORM_DOMAIN} {
+	reverse_proxy frontend:8080
+}
+
+# API и WebSocket игрового сервера: через клиент туннеля (rathole) во внутренней сети
+{$GAMEBOX_DOMAIN} {
+	reverse_proxy rathole-server:7001 {
+		# реальный IP игрока: сервер доверяет заголовку только от этого прокси (GameBox__TrustedProxies)
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+		# долгие WebSocket-соединения; heartbeat клиента не даёт им простаивать
+		transport http {
+			read_timeout 0
+			write_timeout 0
+		}
+		flush_interval -1
+	}
+}
+
+# Identity Server (этап 3): тоже через туннель
+# {$IDENTITY_DOMAIN} {
+# 	reverse_proxy rathole-server:7002
+# }

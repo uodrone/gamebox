@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Модуль SnowCraft для GameBoxServer: комнаты дуэли, снапшоты, проверка результатов соло.</Description>
+    <RootNamespace>GameBox.Games.SnowCraft.Module</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameBox.Abstractions\GameBox.Abstractions.csproj" />
+    <ProjectReference Include="..\GameBox.Games.SnowCraft\GameBox.Games.SnowCraft.csproj" />
+  </ItemGroup>
+</Project>

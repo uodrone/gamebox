@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Контракты между платформой GameBox и игровыми модулями (ТЗ, раздел 7.3).</Description>
+  </PropertyGroup>
+</Project>

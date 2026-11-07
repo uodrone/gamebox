@@ -1,0 +1,13 @@
+# rathole во внутренней сети: исходящее соединение к VPS; входящих портов не открываем (ТЗ 1, 10).
+[client]
+remote_addr = "VPS_ДОМЕН_ИЛИ_IP:2333"
+
+[client.transport]
+type = "noise"
+
+[client.transport.noise]
+remote_public_key = "ЗАМЕНИТЬ: публичный ключ сервера"
+
+[client.services.gamebox]
+token = "ЗАМЕНИТЬ_ТЕМ_ЖЕ_ТОКЕНОМ_ЧТО_НА_СЕРВЕРЕ"
+local_addr = "gamebox:8080"

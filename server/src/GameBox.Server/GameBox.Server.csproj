@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>GameBoxServer: шлюз, комнаты, лобби и матчмейкинг, проверка результатов (модульный монолит).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameBox.Abstractions\GameBox.Abstractions.csproj" />
+    <ProjectReference Include="..\GameBox.Games.SnowCraft.Module\GameBox.Games.SnowCraft.Module.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameBox.Server.Tests" />
+  </ItemGroup>
+</Project>

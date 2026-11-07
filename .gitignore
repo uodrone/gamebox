@@ -1,0 +1,23 @@
+# зависимости и сборки
+node_modules/
+dist/
+bin/
+obj/
+TestResults/
+*.tsbuildinfo
+games/snowcraft/client/preview/
+
+# секреты (ТЗ 18.3)
+.env
+.env.*
+!.env.example
+deploy/rathole/*.toml
+
+# IDE и ОС
+.vs/
+.vscode/
+.idea/
+*.user
+*.swp
+.DS_Store
+Thumbs.db
