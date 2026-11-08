@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 class EnvCheck {
-  static DEPLOY = ['deploy/internal', 'deploy/vps', 'deploy/dev'];
+  static DEPLOY = ['deploy/home', 'deploy/internal', 'deploy/vps', 'deploy/dev'];
   static SERVICES = ['server/src/GameBox.Server', 'server/src/GameBox.Identity'];
   static DOC = 'docs/ENVIRONMENT.md';
 

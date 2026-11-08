@@ -37,6 +37,7 @@ IDENTITY_DB_PASSWORD=
 # ---------------------------------------------------------------- Identity Server
 # Папка с ключами токенов signing.pem и encryption.pem (RSA). По умолчанию ./secrets рядом с compose.yml.
 #   openssl genrsa -out secrets/signing.pem 3072 && openssl genrsa -out secrets/encryption.pem 3072
+#   sudo chown 1654 secrets/*.pem && sudo chmod 400 secrets/*.pem   (контейнер Identity читает их от UID 1654)
 IDENTITY_SECRETS_DIR=./secrets
 # Вход через Google (OAuth-клиент в Google Cloud Console). Пусто — кнопка «Войти через Google» скрыта.
 GOOGLE_CLIENT_ID=

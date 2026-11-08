@@ -4,7 +4,8 @@
 
 | Шаблон | Кто читает | Как использовать |
 | --- | --- | --- |
-| [`deploy/internal/env-template.txt`](../deploy/internal/env-template.txt) | compose внутреннего контура | `cp env-template.txt .env`, заполнить, `chmod 600 .env`, `docker compose up -d` из папки |
+| [`deploy/home/env-template.txt`](../deploy/home/env-template.txt) | compose домашнего сервера (всё на одной машине, [docs/DEPLOY-HOME.md](DEPLOY-HOME.md)) | `cp env-template.txt .env`, заполнить, `chmod 600 .env`, `docker compose up -d --build` из папки |
+| [`deploy/internal/env-template.txt`](../deploy/internal/env-template.txt) | compose внутреннего контура | так же |
 | [`deploy/vps/env-template.txt`](../deploy/vps/env-template.txt) | compose на VPS | так же |
 | [`deploy/dev/env-template.txt`](../deploy/dev/env-template.txt) | compose для разработки (необязательно) | так же |
 | [`server/src/GameBox.Server/env-template.txt`](../server/src/GameBox.Server/env-template.txt) | сервер игр | справочник: в Docker значения задаёт compose, без Docker — окружение процесса |
@@ -13,6 +14,21 @@
 Правила (ТЗ 18.3): `.env` не коммитится (`.gitignore`), на каждой машине и в каждой среде — свой, права `600`. Docker Compose сам читает `.env` из папки compose-файла. Сервисы .NET `.env` не читают: им значения передаёт compose (`environment:`), а имена переменных — стандарт ASP.NET Core (`Секция__Ключ`, элементы массива `__0`, `__1`…).
 
 `CI` (скрипт `tools/ci/check-env.mjs`) проверяет, что каждая переменная из compose-файлов есть в шаблоне его папки, что в шаблонах нет лишних и что все они описаны здесь.
+
+## Compose: домашний сервер (`deploy/home`)
+
+Всё на одной машине со статическим IP: переменные внутреннего контура (таблица ниже) без `TUNNEL_PROXY_IP` — прокси свой, его адрес в сети Docker постоянный (`172.29.0.10`) и уже вписан в `TrustedProxies`, — плюс домены VPS и следующие:
+
+| Переменная | Обязательна | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `ACME_EMAIL` | да | — | Почта для Let's Encrypt |
+| `GAMEBOX_DOMAIN` | да | — | Домен API и WebSocket сервера игр; попадает в `config.json` |
+| `BACKUP_DIR` | нет | `./backups` | Папка ежедневных копий баз (`pg_dump`, формат custom) |
+| `BACKUP_HOUR_UTC` | нет | `0` | Час копирования по UTC (0 — 03:00 МСК) |
+| `BACKUP_KEEP_DAYS` | нет | `14` | Сколько суток хранить копии |
+| `MONITORING_BIND` | нет | `127.0.0.1` | Адрес, на котором слушают Grafana, Prometheus и Alertmanager (IP сервера в домашней сети — доступ из дома) |
+
+Контейнер `backup` (скрипт [`deploy/backup/pg-backup.sh`](../deploy/backup/pg-backup.sh)) получает `PGHOST`, `PGUSER`, `PGPASSWORD`, `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` от compose; `BACKUP_DATABASES` (по умолчанию `gamebox identity`) задаётся только при ручном запуске.
 
 ## Compose: внутренний контур (`deploy/internal`)
 
@@ -126,8 +142,8 @@
 | Контейнер | Переменные (задаёт compose) |
 | --- | --- |
 | `postgres` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `GAMEBOX_DB_PASSWORD`, `IDENTITY_DB_PASSWORD` (init-скрипт создаёт базы и пользователей) |
-| `frontend` (VPS) | `GAMEBOX_DOMAIN`, `SNOWCRAFT_DOMAIN` — для `config.json` и домена игры в `Caddyfile.static` |
-| `proxy` (VPS) | `ACME_EMAIL`, `PLATFORM_DOMAIN`, `SNOWCRAFT_DOMAIN`, `GAMEBOX_DOMAIN`, `IDENTITY_DOMAIN` |
+| `frontend` (VPS, домашний сервер) | `GAMEBOX_DOMAIN`, `SNOWCRAFT_DOMAIN` — для `config.json` и домена игры в `Caddyfile.static` |
+| `proxy` (VPS, домашний сервер) | `ACME_EMAIL`, `PLATFORM_DOMAIN`, `SNOWCRAFT_DOMAIN`, `GAMEBOX_DOMAIN`, `IDENTITY_DOMAIN` |
 | `alertmanager` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_API_URL` (по умолчанию `https://api.telegram.org`) |
 | `grafana` | `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` и др. `GF_*` |
 

@@ -79,12 +79,32 @@ jobs:
         run: node tools/ci/check-env.mjs
       - name: .env из шаблонов (пустые значения — заглушки)
         run: |
-          for d in deploy/internal deploy/vps; do
+          for d in deploy/home deploy/internal deploy/vps; do
             sed 's/=$/=ci-placeholder-value-0123456789abcdef/' "$d/env-template.txt" > "$d/.env"
           done
       - run: docker compose -f deploy/dev/compose.yml config -q
       - run: docker compose -f deploy/internal/compose.yml config -q
       - run: docker compose -f deploy/vps/compose.yml config -q
+      - run: docker compose -f deploy/home/compose.yml config -q
+      - name: Бэкап PostgreSQL домашнего сервера — копии, восстановимость, ротация
+        working-directory: deploy/home
+        run: |
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres psql -U postgres -d gamebox -c "CREATE TABLE ci_probe(id int); INSERT INTO ci_probe VALUES (42);"
+          # старая копия должна уйти по ротации, свежие — остаться
+          mkdir -p backups && sudo touch -d '30 days ago' backups/gamebox-2000-01-01T000000Z.dump
+          docker compose run --rm backup once | tee /tmp/backup.log
+          grep -q 'gamebox → gamebox-' /tmp/backup.log && grep -q 'identity → identity-' /tmp/backup.log
+          grep -q 'удалена старая копия gamebox-2000' /tmp/backup.log
+          ls -la backups
+          test ! -e backups/gamebox-2000-01-01T000000Z.dump
+          test "$(ls backups/*.dump | wc -l)" -eq 2
+          # копия восстанавливается в чистую базу и содержит данные
+          dump=$(ls backups/gamebox-*.dump)
+          docker compose exec -T postgres createdb -U postgres restore_check
+          docker compose exec -T postgres pg_restore -U postgres -d restore_check --no-owner < "$dump"
+          docker compose exec -T postgres psql -U postgres -d restore_check -tAc "SELECT id FROM ci_probe" | grep -qx 42
+          docker compose down -v
       - name: Образы GameBox и Identity собираются
         run: |
           docker build -q -f server/src/GameBox.Server/Dockerfile -t gamebox-server .
@@ -156,6 +176,6 @@ jobs:
           docker run --rm --network mon curlimages/curl:8.11.1 -s -m 5 http://gamebox:8080/metrics | head -20 || true
       - name: Синтаксис Caddyfile прокси и разработки
         run: |
-          for f in Caddyfile.vps Caddyfile.dev; do
+          for f in Caddyfile.vps Caddyfile.home Caddyfile.dev; do
             docker run --rm -v "$PWD/deploy/caddy:/c:ro" -e ACME_EMAIL=a@example.test -e PLATFORM_DOMAIN=games.example.test               -e SNOWCRAFT_DOMAIN=snowcraft.example.test -e GAMEBOX_DOMAIN=api.example.test -e IDENTITY_DOMAIN=id.example.test               caddy:2-alpine caddy validate --config /c/$f --adapter caddyfile
           done

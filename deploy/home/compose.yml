@@ -1,0 +1,190 @@
+# Всё на одном домашнем сервере со статическим IP: Caddy с Let's Encrypt, статика Frontend, GameBoxServer,
+# Identity Server, PostgreSQL 15 с ежедневными копиями, Prometheus, Alertmanager и Grafana. VPS и туннель не нужны.
+# Наружу открыты только 80 и 443 (проброс на роутере). Пошагово — docs/DEPLOY-HOME.md.
+# Запуск из этой папки: cp env-template.txt .env (заполнить, chmod 600) → docker compose up -d --build
+#
+# Сервисы GameBox, Identity, PostgreSQL и мониторинга совпадают с deploy/internal, отличаются прокси и адреса:
+# держите их в согласии при изменениях (CI сверяет переменные обеих раскладок с шаблонами).
+name: gamebox-home
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?задайте в .env}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?задайте в .env}
+      SNOWCRAFT_DOMAIN: ${SNOWCRAFT_DOMAIN:?задайте в .env}
+      GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
+      IDENTITY_DOMAIN: ${IDENTITY_DOMAIN:?задайте в .env}
+    volumes:
+      - ../caddy/Caddyfile.home:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # сертификаты: не удалять, иначе упрётесь в лимиты Let's Encrypt
+      - caddy_config:/config
+    depends_on: [frontend, gamebox, identity]
+    networks:
+      home:
+        # постоянный адрес: только ему сервисы доверяют X-Forwarded-For (реальный IP игрока)
+        ipv4_address: 172.29.0.10
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      # для config.json и маршрутизации по домену игры
+      GAMEBOX_DOMAIN: ${GAMEBOX_DOMAIN:?задайте в .env}
+      SNOWCRAFT_DOMAIN: ${SNOWCRAFT_DOMAIN:?задайте в .env}
+    networks: [home]
+
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?задайте в .env}
+      GAMEBOX_DB_PASSWORD: ${GAMEBOX_DB_PASSWORD:?задайте в .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?задайте в .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../internal/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [home]
+
+  # ежедневные копии баз в BACKUP_DIR этой машины; вынести их за пределы дома — docs/DEPLOY-HOME.md
+  backup:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/pg-backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_SUPERUSER:-postgres}
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?задайте в .env}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-0}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ../backup/pg-backup.sh:/pg-backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [home]
+
+  gamebox:
+    build:
+      context: ../..
+      dockerfile: server/src/GameBox.Server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GameBox__TokenSecret: ${GAMEBOX_TOKEN_SECRET:?задайте в .env}
+      GameBox__AllowedOrigins__0: https://${PLATFORM_DOMAIN:?задайте в .env}
+      GameBox__AllowedOrigins__1: https://${SNOWCRAFT_DOMAIN:?задайте в .env}
+      GameBox__TrustedProxies__0: 172.29.0.10
+      ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=${GAMEBOX_DB_PASSWORD}
+      # токены Identity проверяются локально; ключи (JWKS) берутся по внутренней сети
+      GameBox__IdentityAuthority: https://${IDENTITY_DOMAIN:?задайте в .env}/
+      GameBox__IdentityInternalAddress: http://identity:8080/
+    networks: [home]
+
+  identity:
+    build:
+      context: ../..
+      dockerfile: server/src/GameBox.Identity/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Identity__Issuer: https://${IDENTITY_DOMAIN:?задайте в .env}/
+      # вход и выход возвращаются на страницу игры (её origin), а не на платформу
+      Identity__RedirectUris__0: https://${SNOWCRAFT_DOMAIN}/auth/callback.html
+      Identity__PostLogoutRedirectUris__0: https://${SNOWCRAFT_DOMAIN}/auth/callback.html
+      Identity__AllowedOrigins__0: https://${SNOWCRAFT_DOMAIN}
+      Identity__TrustedProxies__0: 172.29.0.10
+      Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
+      Identity__SigningKeyPath: /secrets/signing.pem
+      Identity__EncryptionKeyPath: /secrets/encryption.pem
+      ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=${IDENTITY_DB_PASSWORD}
+      Email__Mode: Smtp
+      Email__Host: ${SMTP_HOST:?задайте в .env}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__UseStartTls: "true"
+      Email__User: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:?задайте в .env}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ${IDENTITY_SECRETS_DIR:-./secrets}:/secrets:ro # signing.pem и encryption.pem (openssl genrsa 3072)
+      - identity_keys:/keys
+    networks: [home]
+
+  # мониторинг (ТЗ 13): наружу не публикуется — только MONITORING_BIND этой машины (по умолчанию 127.0.0.1)
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports: ["${MONITORING_BIND:-127.0.0.1}:9090:9090"]
+    depends_on: [gamebox, identity, alertmanager]
+    networks: [home]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ../monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    ports: ["${MONITORING_BIND:-127.0.0.1}:9093:9093"]
+    networks: [home]
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?задайте в .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/gamebox.json
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ["${MONITORING_BIND:-127.0.0.1}:3000:3000"]
+    depends_on: [prometheus]
+    networks: [home]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:
+  identity_keys:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+
+networks:
+  home:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24

@@ -1,0 +1,43 @@
+# Обратный прокси домашнего сервера (deploy/home): HTTPS и WSS с сертификатами Let's Encrypt,
+# запросы — напрямую в контейнеры GameBox и Identity той же сети Docker (без VPS и туннеля).
+# Домены задаются в .env: PLATFORM_DOMAIN, SNOWCRAFT_DOMAIN, GAMEBOX_DOMAIN, IDENTITY_DOMAIN.
+# Если провайдер закрывает входящий порт 80, Caddy получит сертификаты через порт 443 (TLS-ALPN).
+{
+	email {$ACME_EMAIL}
+}
+
+# Статика платформы: каталог, embed.js, config.json
+{$PLATFORM_DOMAIN} {
+	reverse_proxy frontend:8080
+}
+
+# Страница игры на собственном origin (ТЗ 6): та же статика, контейнер различает домены по Host
+{$SNOWCRAFT_DOMAIN} {
+	reverse_proxy frontend:8080
+}
+
+# API и WebSocket сервера игр
+{$GAMEBOX_DOMAIN} {
+	# метрики Prometheus собираются только во внутренней сети (gamebox:8080/metrics)
+	respond /metrics* 404
+	reverse_proxy gamebox:8080 {
+		# реальный IP игрока: сервер доверяет заголовку только от этого прокси (GameBox__TrustedProxies)
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+		# долгие WebSocket-соединения; heartbeat клиента не даёт им простаивать
+		transport http {
+			read_timeout 0
+			write_timeout 0
+		}
+		flush_interval -1
+	}
+}
+
+# Identity Server (OpenIddict): страницы входа, аккаунт и /connect/*
+{$IDENTITY_DOMAIN} {
+	respond /metrics* 404
+	reverse_proxy identity:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+}

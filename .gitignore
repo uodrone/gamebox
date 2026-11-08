@@ -12,6 +12,10 @@ games/snowcraft/client/preview/
 .env.*
 !.env.example
 deploy/rathole/*.toml
+deploy/*/secrets/
+# резервные копии баз (deploy/home)
+deploy/*/backups/
+*.dump
 
 # IDE и ОС
 .vs/

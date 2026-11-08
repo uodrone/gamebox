@@ -12,7 +12,7 @@
 | `server` | GameBoxServer: шлюз WebSocket/HTTP, комнаты, быстрая игра, проверка соло-результатов; симуляция SnowCraft на C#. GameBox.Identity: аккаунты, гостевые токены, вход по почте и Google | .NET 10, ASP.NET Core, EF Core, OpenIddict, xUnit |
 | `frontend` | Оболочка платформы, страница игры, загрузчик встраивания `embed.js` | TypeScript, esbuild |
 | `shared/test-vectors` | Общие тестовые векторы симуляции и протокола (JS ↔ C#) | JSON |
-| `deploy` | Docker Compose: разработка, внутренний контур, VPS; Caddy, rathole | Docker |
+| `deploy` | Docker Compose: разработка, домашний сервер, внутренний контур, VPS; Caddy, rathole, бэкапы | Docker |
 | `tools/smoke` | Сквозные проверки на живых серверах: дуэль, Identity | Node.js 22+ |
 
 ## Быстрый старт (без Docker)
@@ -141,7 +141,9 @@ node tools/smoke/identity-smoke.mjs            # регистрация → пи
 docker compose -f deploy/dev/compose.yml up --build      # платформа :8081, Identity :8082, письма :8025
 ```
 
-Продакшен: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` рядом с compose-файлом, по образцу `env-template.txt` своей папки (на каждой машине свой); список всех переменных — [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md); ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).
+Продакшен на одной машине со статическим IP — `deploy/home` (Caddy, статика, GameBox, Identity, PostgreSQL с ежедневными копиями, мониторинг), пошагово — [docs/DEPLOY-HOME.md](docs/DEPLOY-HOME.md).
+
+Продакшен с VPS-щитом: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` рядом с compose-файлом, по образцу `env-template.txt` своей папки (на каждой машине свой); список всех переменных — [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md); ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).
 
 ## Встраивание
 
