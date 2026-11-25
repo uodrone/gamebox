@@ -50,6 +50,12 @@ public sealed class GameBoxOptions
     /// </summary>
     public bool DevAccounts { get; set; }
 
+    /// <summary>Дополнительные недопустимые слова в никах (к встроенному списку NickFilter).</summary>
+    public string[] BlockedNickWords { get; set; } = [];
+
+    /// <summary>Рекорды по нику без аккаунтов (отдельная версия игры без Identity).</summary>
+    public NickScoresOptions NickScores { get; set; } = new();
+
     public int GuestTokenMinutes { get; set; } = 15;
     public int RoomTtlSeconds { get; set; } = 600;
     public int ReconnectGraceSeconds { get; set; } = 30;

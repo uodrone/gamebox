@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowCraft — снежная битва</title>
+<link rel="stylesheet" href="/assets/platform.css">
+<link rel="stylesheet" href="/assets/standalone.css">
+</head>
+<body class="game-page">
+<main id="app" class="app">
+  <header class="game-head">
+    <h1>SnowCraft</h1>
+    <label class="nick-field">
+      <span>Ваш ник</span>
+      <input id="nick" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="для таблицы и дуэлей">
+    </label>
+  </header>
+
+  <section id="menu" class="menu" aria-label="Выбор режима">
+    <p class="lead">Снежная битва: перетащите своего мальчика, наберите силу броска и отпустите кнопку.</p>
+    <div class="modes">
+      <button id="btn-solo" class="mode" type="button">
+        <strong>С компьютером</strong>
+        <span>20 раундов, соперников всё больше</span>
+      </button>
+      <button id="btn-friend" class="mode" type="button">
+        <strong>Пригласить друга</strong>
+        <span>Дуэль 3 на 3 по ссылке</span>
+      </button>
+      <button id="btn-quick" class="mode" type="button">
+        <strong>Быстрая игра</strong>
+        <span>Случайный соперник</span>
+      </button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <button id="btn-cancel" class="link" type="button" hidden>Отменить поиск</button>
+  </section>
+
+  <section id="leaderboard" class="leaderboard" aria-label="Таблица рекордов"></section>
+
+  <section id="stage" class="stage" hidden>
+    <div class="stage-bar">
+      <button id="btn-back" class="link" type="button">← Меню</button>
+      <div id="invite" class="invite" hidden>
+        <input id="invite-url" type="text" readonly aria-label="Ссылка-приглашение">
+        <button id="btn-copy" type="button">Копировать</button>
+      </div>
+    </div>
+    <div id="game" class="game"></div>
+    <div id="result" class="result result-standalone" role="status" aria-live="polite" hidden>
+      <span id="result-text"></span>
+      <form id="save" class="login-row save-row" hidden>
+        <input id="save-nick" name="nick" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="Ваш ник" aria-label="Ник для таблицы рекордов" required>
+        <button id="btn-save" type="submit">Сохранить</button>
+      </form>
+      <button id="btn-again" class="link" type="button" hidden>Сыграть ещё</button>
+    </div>
+  </section>
+</main>
+<script src="/assets/snowcraft-platform.min.js"></script>
+<script src="/assets/standalone-page.js"></script>
+</body>
+</html>

@@ -60,6 +60,14 @@ GameBox__StaticRoot=
 GameBox__Frontend__Api=
 GameBox__Frontend__Games__snowcraft=
 
+# ---------------------------------------------------------------- рекорды по нику (отдельная версия без аккаунтов, docs/STANDALONE.md)
+# Включить /api/v1/nick-scores. На платформе выключено; в образе отдельной версии включено.
+GameBox__NickScores__Enabled=false
+# Токен администратора для скрытия ников (заголовок X-Admin-Token). Пусто — скрытие выключено.
+GameBox__NickScores__AdminToken=
+# Дополнительные запрещённые слова в никах (к встроенному списку), по одному на элемент.
+GameBox__BlockedNickWords__0=
+
 # ---------------------------------------------------------------- наблюдаемость
 # Логи JSON-строками (для сборщика логов). Пусто — JSON вне Development.
 Observability__JsonLogs=

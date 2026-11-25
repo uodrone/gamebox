@@ -179,3 +179,96 @@ jobs:
           for f in Caddyfile.vps Caddyfile.home Caddyfile.dev; do
             docker run --rm -v "$PWD/deploy/caddy:/c:ro" -e ACME_EMAIL=a@example.test -e PLATFORM_DOMAIN=games.example.test               -e SNOWCRAFT_DOMAIN=snowcraft.example.test -e GAMEBOX_DOMAIN=api.example.test -e IDENTITY_DOMAIN=id.example.test               caddy:2-alpine caddy validate --config /c/$f --adapter caddyfile
           done
+
+  standalone:
+    name: Отдельная версия SnowCraft (образ, nginx, рекорды по нику, дуэль через WebSocket)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: .env из шаблона (пустые значения — заглушки)
+        working-directory: deploy/standalone
+        run: |
+          sed 's/=$/=ci-placeholder-value-0123456789abcdef/' env-template.txt > .env
+          sed -i 's/^ADMIN_TOKEN=.*/ADMIN_TOKEN=ci-admin-token/' .env
+          docker compose config -q
+      - name: Образ и запуск (сервер игр, PostgreSQL, бэкап)
+        working-directory: deploy/standalone
+        run: |
+          docker compose up -d --build --wait
+          docker compose ps
+      - name: Страница, config.json, встраивание и рекорды по нику
+        run: |
+          base=http://127.0.0.1:8080
+          host='Host: snowcraft.example.ru'
+          curl -sf -H "$host" $base/ | grep -q '<title>SnowCraft'
+          curl -sf -H "$host" $base/config.json | tee /dev/stderr | grep -q '"snowcraft":"https://snowcraft.example.ru/"'
+          curl -sf -o /dev/null $base/embed.js
+          curl -sI -H "$host" "$base/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q "https://example.ru https://www.example.ru"
+          # без ключа сайта встраивание разрешено только самой игре
+          if curl -sI -H "$host" "$base/" | grep -i 'frame-ancestors' | grep -q 'example.ru'; then exit 1; fi
+          python3 - <<'PY'
+          import json, urllib.request
+          vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json'))['vectors']
+          v = next(x for x in vectors if x['name'] == 'solo-finished-lost')
+          def post(nick, score):
+              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
+              req = urllib.request.Request('http://127.0.0.1:8080/api/v1/nick-scores', json.dumps(body).encode(), {'content-type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req) as r: return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
+          status, r = post('Снеговик CI', v['final']['score'])
+          print(status, r); assert status == 200 and r['stored'] and r['rank'] == 1
+          status, r = post('Читер CI', 9999)
+          print(status, r); assert status == 200 and not r['accepted']
+          status, r = post('xyй', v['final']['score'])
+          print(status, r); assert status == 422
+          board = json.loads(urllib.request.urlopen('http://127.0.0.1:8080/api/v1/nick-scores/snowcraft').read())
+          print(board); assert [row['nick'] for row in board['top']] == ['Снеговик CI']
+          PY
+          # скрытие ника: без токена — 403, с токеном — 204 и ник пропадает из таблицы
+          nick=$(python3 -c "import urllib.parse;print(urllib.parse.quote('Снеговик CI'))")
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT $base/api/v1/nick-scores/snowcraft/hidden/$nick)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' $base/api/v1/nick-scores/snowcraft/hidden/$nick)" = 204
+          curl -s $base/api/v1/nick-scores/snowcraft | grep -q '"total":0'
+      - name: Бэкап базы отдельной версии
+        working-directory: deploy/standalone
+        run: |
+          docker compose run --rm backup once | tee /tmp/backup.log
+          grep -q 'snowcraft → snowcraft-' /tmp/backup.log
+      - name: nginx перед сервером игр (TLS, WebSocket, закрытые служебные адреса)
+        run: |
+          mkdir -p /tmp/nginx/ssl
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=snowcraft.example.ru' \
+            -keyout /tmp/nginx/ssl/snowcraft.example.ru.key -out /tmp/nginx/ssl/snowcraft.example.ru.crt
+          docker run -d --name nginx --network host -v "$PWD/deploy/nginx/snowcraft.conf:/etc/nginx/conf.d/snowcraft.conf:ro" \
+            -v /tmp/nginx/ssl:/etc/nginx/ssl:ro nginx:1.27-alpine
+          sleep 2
+          docker exec nginx nginx -t
+          r='--resolve snowcraft.example.ru:443:127.0.0.1 --resolve snowcraft.example.ru:80:127.0.0.1'
+          curl -s $r -o /dev/null -w '%{http_code} %{redirect_url}\n' http://snowcraft.example.ru/ | tee /dev/stderr | grep -q '301 https://snowcraft.example.ru/'
+          curl -sfk $r https://snowcraft.example.ru/ | grep -q '<title>SnowCraft'
+          test "$(curl -sk $r -o /dev/null -w '%{http_code}' https://snowcraft.example.ru/metrics)" = 404
+          test "$(curl -sk $r -o /dev/null -w '%{http_code}' https://snowcraft.example.ru/swagger/index.html)" = 404
+          test "$(curl -sk $r -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' https://snowcraft.example.ru/api/v1/nick-scores/snowcraft/hidden/x)" = 404
+          # дуэль: гость → комната → рукопожатие WebSocket через nginx (101) с Origin страницы игры
+          token=$(curl -sfk $r -X POST -H 'content-type: application/json' -H 'Origin: https://snowcraft.example.ru' -d '{"nick":"Гость CI"}' https://snowcraft.example.ru/api/v1/guest-sessions | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          ticket=$(curl -sfk $r -X POST -H 'content-type: application/json' -H "authorization: Bearer $token" -H 'Origin: https://snowcraft.example.ru' \
+            -d '{"game":"snowcraft","mode":"duel"}' https://snowcraft.example.ru/api/v1/rooms | python3 -c "import sys,json;print(json.load(sys.stdin)['ticket'])")
+          curl -sk $r --http1.1 -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: https://snowcraft.example.ru' \
+            "https://snowcraft.example.ru/ws?ticket=$ticket&v=2" > /tmp/ws.txt || true
+          head -5 /tmp/ws.txt
+          grep -q '101' /tmp/ws.txt
+          # чужой сайт не может открыть WebSocket от имени игрока
+          curl -sk $r --http1.1 -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: https://evil.example' \
+            "https://snowcraft.example.ru/ws?ticket=$ticket&v=2" > /tmp/ws-evil.txt || true
+          if grep -q '101' /tmp/ws-evil.txt; then echo 'WebSocket с чужого сайта принят'; exit 1; fi
+          # реальный IP игрока доходит до сервера через nginx (доверенный прокси — шлюз сети Docker)
+          docker compose -f deploy/standalone/compose.yml logs snowcraft | tail -5
+      - name: Диагностика при сбое
+        if: failure()
+        run: |
+          docker compose -f deploy/standalone/compose.yml ps -a || true
+          docker compose -f deploy/standalone/compose.yml logs --tail 60 || true
+          docker logs nginx 2>&1 | tail -30 || true

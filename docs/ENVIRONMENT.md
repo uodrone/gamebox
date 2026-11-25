@@ -4,6 +4,7 @@
 
 | Шаблон | Кто читает | Как использовать |
 | --- | --- | --- |
+| [`deploy/standalone/env-template.txt`](../deploy/standalone/env-template.txt) | отдельная версия SnowCraft за nginx ([docs/STANDALONE.md](STANDALONE.md)) | `cp env-template.txt .env`, заполнить, `chmod 600 .env`, `docker compose up -d --build` из папки |
 | [`deploy/home/env-template.txt`](../deploy/home/env-template.txt) | compose домашнего сервера (всё на одной машине, [docs/DEPLOY-HOME.md](DEPLOY-HOME.md)) | `cp env-template.txt .env`, заполнить, `chmod 600 .env`, `docker compose up -d --build` из папки |
 | [`deploy/internal/env-template.txt`](../deploy/internal/env-template.txt) | compose внутреннего контура | так же |
 | [`deploy/vps/env-template.txt`](../deploy/vps/env-template.txt) | compose на VPS | так же |
@@ -14,6 +15,25 @@
 Правила (ТЗ 18.3): `.env` не коммитится (`.gitignore`), на каждой машине и в каждой среде — свой, права `600`. Docker Compose сам читает `.env` из папки compose-файла. Сервисы .NET `.env` не читают: им значения передаёт compose (`environment:`), а имена переменных — стандарт ASP.NET Core (`Секция__Ключ`, элементы массива `__0`, `__1`…).
 
 `CI` (скрипт `tools/ci/check-env.mjs`) проверяет, что каждая переменная из compose-файлов есть в шаблоне его папки, что в шаблонах нет лишних и что все они описаны здесь.
+
+## Compose: отдельная версия SnowCraft (`deploy/standalone`)
+
+Сервер игр со страницей игры, PostgreSQL и бэкапы; HTTPS и домен — на nginx организации ([docs/STANDALONE.md](STANDALONE.md)). Без Identity и аккаунтов.
+
+| Переменная | Обязательна | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `GAME_DOMAIN` | да | — | Домен игры: страница, API и WebSocket на одном адресе |
+| `EMBED_ORIGIN_1` | да | — | Сайт, на который встраивается игра (origin) |
+| `EMBED_ORIGIN_2` | нет | пусто | Второй адрес сайта (например, с www) |
+| `BIND_ADDRESS` | нет | `127.0.0.1` | Где сервер игр ждёт nginx |
+| `HTTP_PORT` | нет | `8080` | Порт для nginx |
+| `PROXY_IP` | нет | `172.31.0.1` | Адрес nginx, как его видит контейнер (шлюз сети Docker или IP машины с nginx) |
+| `TOKEN_SECRET` | да | — | Секрет гостевых сессий и билетов комнат, ≥ 32 символов |
+| `POSTGRES_PASSWORD` | да | — | Пароль базы `snowcraft` |
+| `ADMIN_TOKEN` | нет | пусто | Токен скрытия ников (`X-Admin-Token`); пусто — скрытие выключено |
+| `SEASON` | нет | `s1` | Сезон таблицы рекордов: новое значение начинает таблицу заново |
+| `BACKUP_DIR`, `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | нет | `./backups`, `0`, `14` | Ежедневные копии базы, как в `deploy/home` |
+| `METRICS_ENABLED` | нет | `true` | `/metrics` для Prometheus (nginx наружу не отдаёт) |
 
 ## Compose: домашний сервер (`deploy/home`)
 
@@ -102,7 +122,10 @@
 | `GameBox__MaxMessagesPerSecond` | `90` | Частота сообщений клиента |
 | `GameBox__DevAccounts` | `false` | Тестовый вход по нику (только разработка) |
 | `GameBox__StaticRoot` | пусто | Раздавать статику Frontend (разработка) |
-| `GameBox__Frontend__Api`, `GameBox__Frontend__Games__<игра>` | пусто | `config.json` в разработке |
+| `GameBox__Frontend__Api`, `GameBox__Frontend__Games__<игра>` | пусто | `config.json` (разработка и отдельная версия) |
+| `GameBox__NickScores__Enabled` | `false` (`true` в образе отдельной версии) | Рекорды по нику: `/api/v1/nick-scores` |
+| `GameBox__NickScores__AdminToken` | пусто | Токен скрытия ников; пусто — администрирование выключено |
+| `GameBox__BlockedNickWords__N` | пусто | Дополнительные запрещённые слова в никах |
 
 ## Identity Server (`GameBox.Identity`)
 

@@ -1,3 +1,5 @@
+using GameBox.Server.Shared.Options;
+using Microsoft.Extensions.Options;
 using FluentValidation;
 using GameBox.Server.Features.Auth.Dtos;
 using GameBox.Server.Features.Auth.Services;
@@ -11,7 +13,7 @@ public static class AuthFeature
     public static IServiceCollection AddAuthFeature(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<JwtSigner>();
-        services.AddSingleton<NickFilter>();
+        services.AddSingleton(sp => new NickFilter(sp.GetRequiredService<IOptions<GameBoxOptions>>().Value.BlockedNickWords));
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentPlayer, CurrentPlayer>();
         services.AddScoped<IAuthService, AuthService>();

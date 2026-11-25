@@ -57,9 +57,32 @@ public sealed class AuthTests
     [InlineData("<script>", null)]
     [InlineData("СуКа", null)]
     [InlineData("admin", null)]
+    [InlineData("xyй", null)]
+    [InlineData("Х.У.Й", null)]
+    [InlineData("хууууй", null)]
+    [InlineData("п1зда", null)]
+    [InlineData("ПиДоР 2000", null)]
+    [InlineData("f.u.c.k", null)]
+    [InlineData("suka", null)]
+    [InlineData("Директум", null)]
+    [InlineData("Directum Team", null)]
+    [InlineData("Барсук", "Барсук")]
+    [InlineData("Команда А", "Команда А")]
+    [InlineData("Modern", "Modern")]
+    [InlineData("Superman", "Superman")]
+    [InlineData("Хулиган", "Хулиган")]
     public void Ники_фильтруются(string input, string? expected)
     {
         Assert.Equal(expected, new NickFilter().Clean(input));
+    }
+
+    [Fact]
+    public void Дополнительные_слова_из_настроек_тоже_запрещены()
+    {
+        var f = new NickFilter(["Конкурент"]);
+        Assert.Null(f.Clean("Конкурент-1"));
+        Assert.Null(f.Clean("k0нкурент"));
+        Assert.Equal("Снежок", f.Clean("Снежок"));
     }
 
     [Fact]

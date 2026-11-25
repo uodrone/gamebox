@@ -1,5 +1,6 @@
 // Сборка Frontend: статика из public/, загрузчик встраивания (embed.js), скрипт страницы игры
 // и клиентская сборка SnowCraft из games/snowcraft/client/dist. Результат — dist/ (раздаётся VPS/CDN или сервером в разработке).
+// С ключом --standalone — отдельная версия SnowCraft без платформы в dist-standalone/.
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,4 +53,34 @@ class FrontendBuild {
   }
 }
 
-await FrontendBuild.run();
+/**
+ * Отдельная версия SnowCraft (без платформы и аккаунтов, docs/STANDALONE.md): страница игры в корне сайта
+ * и по адресу games/snowcraft/, загрузчик встраивания и сборка игры. Раздаёт её сам сервер игр (GameBox:StaticRoot).
+ */
+class StandaloneBuild {
+  static OUT = 'dist-standalone';
+
+  static async run() {
+    const out = StandaloneBuild.OUT;
+    mkdirSync(`${out}/assets`, { recursive: true });
+    mkdirSync(`${out}/games/snowcraft`, { recursive: true });
+    const common = { bundle: true, format: 'iife', target: ['es2020'], legalComments: 'none', minify: true, sourcemap: true };
+    await build({ ...common, entryPoints: ['src/embed/loader.ts'], outfile: `${out}/embed.js` });
+    await build({ ...common, entryPoints: ['src/standalone/standalone-page.ts'], outfile: `${out}/assets/standalone-page.js` });
+    copyFileSync('public/assets/platform.css', `${out}/assets/platform.css`);
+    copyFileSync('standalone/standalone.css', `${out}/assets/standalone.css`);
+    copyFileSync('standalone/index.html', `${out}/index.html`);
+    copyFileSync('standalone/index.html', `${out}/games/snowcraft/index.html`);
+    const game = `${FrontendBuild.GAME_DIST}/snowcraft-platform.min.js`;
+    if (!existsSync(game)) throw new Error('Нет сборки игры: выполните npm run build в games/snowcraft/client');
+    copyFileSync(game, `${out}/assets/snowcraft-platform.min.js`);
+    writeFileSync(`${out}/build.txt`, `${new Date().toISOString()}
+`);
+    for (const f of ['embed.js', 'assets/standalone-page.js', 'assets/snowcraft-platform.min.js']) {
+      console.log(`${f.padEnd(36)} ${(readFileSync(`${out}/${f}`).length / 1024).toFixed(1).padStart(6)} КБ`);
+    }
+  }
+}
+
+if (process.argv.includes('--standalone')) await StandaloneBuild.run();
+else await FrontendBuild.run();

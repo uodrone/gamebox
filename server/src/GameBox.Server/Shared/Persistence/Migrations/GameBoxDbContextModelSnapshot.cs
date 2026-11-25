@@ -218,6 +218,71 @@ namespace GameBox.Server.Shared.Persistence.Migrations
                     b.ToTable("match_players", (string)null);
                 });
 
+            modelBuilder.Entity("GameBox.Server.Features.NickScores.Entities.NickScore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AchievedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("achieved_at");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("game");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<DateTimeOffset?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<string>("Nick")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("nick");
+
+                    b.Property<string>("NickKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("nick_key");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer")
+                        .HasColumnName("round");
+
+                    b.Property<string>("Season")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("season");
+
+                    b.Property<long>("Value")
+                        .HasColumnType("bigint")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nick_scores");
+
+                    b.HasIndex("Game", "Season", "NickKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_nick_scores_nick");
+
+                    b.HasIndex("Game", "Season", "Hidden", "Value", "AchievedAt")
+                        .IsDescending(false, false, false, true, false)
+                        .HasDatabaseName("ix_nick_scores_rank");
+
+                    b.ToTable("nick_scores", (string)null);
+                });
+
             modelBuilder.Entity("GameBox.Server.Features.Results.Entities.InputLog", b =>
                 {
                     b.Property<Guid>("Id")

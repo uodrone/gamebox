@@ -1,6 +1,7 @@
 # зависимости и сборки
 node_modules/
 dist/
+dist-standalone/
 bin/
 obj/
 TestResults/

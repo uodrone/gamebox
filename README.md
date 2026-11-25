@@ -141,6 +141,8 @@ node tools/smoke/identity-smoke.mjs            # регистрация → пи
 docker compose -f deploy/dev/compose.yml up --build      # платформа :8081, Identity :8082, письма :8025
 ```
 
+Отдельная версия SnowCraft без платформы и аккаунтов (рекорды по нику, встраивание на один сайт, за nginx организации) — `deploy/standalone`, инструкция для администраторов — [docs/STANDALONE.md](docs/STANDALONE.md).
+
 Продакшен на одной машине со статическим IP — `deploy/home` (Caddy, статика, GameBox, Identity, PostgreSQL с ежедневными копиями, мониторинг), пошагово — [docs/DEPLOY-HOME.md](docs/DEPLOY-HOME.md).
 
 Продакшен с VPS-щитом: `deploy/internal` (GameBox, Identity, PostgreSQL 15, клиент туннеля) и `deploy/vps` (Caddy с Let's Encrypt, сервер туннеля, статика). Секреты — в `.env` рядом с compose-файлом, по образцу `env-template.txt` своей папки (на каждой машине свой); список всех переменных — [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md); ключи токенов Identity — PEM-файлы в `IDENTITY_SECRETS_DIR` (`openssl genrsa -out signing.pem 3072`, то же для `encryption.pem`).

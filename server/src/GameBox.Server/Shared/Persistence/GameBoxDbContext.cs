@@ -1,3 +1,4 @@
+using GameBox.Server.Features.NickScores.Entities;
 using GameBox.Server.Features.Leaderboards.Entities;
 using GameBox.Server.Features.Matches.Entities;
 using GameBox.Server.Features.Results.Entities;
@@ -19,6 +20,8 @@ public sealed class GameBoxDbContext(DbContextOptions<GameBoxDbContext> options)
     public DbSet<Match> Matches => Set<Match>();
 
     public DbSet<MatchPlayer> MatchPlayers => Set<MatchPlayer>();
+
+    public DbSet<NickScore> NickScores => Set<NickScore>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GameBoxDbContext).Assembly);

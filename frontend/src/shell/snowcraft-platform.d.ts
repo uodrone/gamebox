@@ -75,6 +75,10 @@ export interface GameBoxApi {
   baseUrl: string;
   token: string | null;
   player: GuestPlayer | null;
+  /** Ник для следующей гостевой сессии (null — сервер придумает). */
+  nick: string | null;
+  /** Запрос к API: разбор ProblemDetails в GameBoxApiError; auth=false — без токена игрока. */
+  request<T>(method: string, path: string, body?: unknown, options?: { signal?: AbortSignal; auth?: boolean }): Promise<T>;
   wsUrl(ticket: string): string;
   readonly isGuest: boolean;
   ensureGuest(): Promise<GuestPlayer>;

@@ -1,3 +1,4 @@
+using GameBox.Server.Features.NickScores;
 using System.Diagnostics;
 using GameBox.Observability;
 using GameBox.Server.Features.Auth;
@@ -55,7 +56,8 @@ builder.Services
     .AddLeaderboardsFeature()
     .AddResultsFeature()
     .AddMatchesFeature()
-    .AddPrivacyFeature();
+    .AddPrivacyFeature()
+    .AddNickScoresFeature();
 
 // Веб: контроллеры, проверка входных DTO, единый формат ошибок
 builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())

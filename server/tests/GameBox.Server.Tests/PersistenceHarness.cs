@@ -1,3 +1,4 @@
+using GameBox.Server.Features.NickScores;
 using GameBox.Server.Features.Games;
 using GameBox.Server.Features.Leaderboards;
 using GameBox.Server.Features.Matches.Repositories;
@@ -24,12 +25,12 @@ public sealed class PersistenceHarness : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
 
-    public PersistenceHarness(Action<DbContextOptionsBuilder> configureDb, string season = "s1")
+    public PersistenceHarness(Action<DbContextOptionsBuilder> configureDb, string season = "s1", Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(Options.Create(new GameBoxOptions { Season = season, TokenSecret = new string('k', 40) }));
+        services.AddSingleton(Options.Create(new GameBoxOptions { Season = season, TokenSecret = new string('k', 40), NickScores = new() { Enabled = true } }));
         services.AddDbContext<GameBoxDbContext>(configureDb);
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<GameBoxDbContext>());
         services.AddScoped<TestCurrentPlayer>();
@@ -41,8 +42,12 @@ public sealed class PersistenceHarness : IAsyncDisposable
         services.AddScoped<IInputLogRepository, InputLogRepository>();
         services.AddMetrics();
         services.AddSingleton<GameBoxMetrics>();
+        services.AddScoped<ISoloReplayVerifier, SoloReplayVerifier>();
         services.AddScoped<ISoloResultService, SoloResultService>();
         services.AddPrivacyFeature();
+        services.AddSingleton<NickFilter>();
+        services.AddNickScoresFeature();
+        configure?.Invoke(services);
         _services = services.BuildServiceProvider(validateScopes: true);
     }
 

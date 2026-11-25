@@ -11,6 +11,7 @@ public static class ResultsFeature
     public static IServiceCollection AddResultsFeature(this IServiceCollection services)
     {
         services.AddScoped<IInputLogRepository, InputLogRepository>();
+        services.AddScoped<ISoloReplayVerifier, SoloReplayVerifier>();
         services.AddScoped<ISoloResultService, SoloResultService>();
         services.AddSingleton<IValidator<SoloResultRequest>, SoloResultRequestValidator>();
         return services;
