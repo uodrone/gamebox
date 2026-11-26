@@ -397,7 +397,10 @@ jobs:
           curl -sf $b/ | grep -q '<title>SnowCraft'
           curl -sf $b/config.json > config.json; cat config.json; echo; grep -q '"snowcraft":"http://localhost:8090/"' config.json
           curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' > csp.txt; cat csp.txt; grep -q 'http://localhost:8091' csp.txt
-          curl -sf http://localhost:8091/ | grep -q 'http://localhost:8090/embed.js'
+          curl -s -w '
+%{http_code}
+' http://localhost:8091/ > embed-test.txt; tail -3 embed-test.txt
+          grep -q 'http://localhost:8090/embed.js' embed-test.txt
           curl -sf -o /dev/null $b/embed.js
           test "$(curl -s -o /dev/null -w '%{http_code}' $b/metrics)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' $b/swagger/index.html)" = 404

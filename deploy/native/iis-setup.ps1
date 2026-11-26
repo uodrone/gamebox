@@ -79,7 +79,9 @@ function Set-Site([string]$SiteName, [string]$PoolName, [string]$Path, [int]$Sit
         Invoke-AppCmd add site "/name:$SiteName" "/bindings:$binding" "/physicalPath:$Path" | Out-Null
     }
     Invoke-AppCmd set app "/app.name:$SiteName/" "/applicationPool:$PoolName" | Out-Null
-    # пул читает файлы сайта
+    # файлы сайта читает пул: и сервер игр, и статика (анонимный вход — от имени пула, а не IUSR)
+    Invoke-AppCmd set config $SiteName '/section:system.webServer/security/authentication/anonymousAuthentication' `
+        '/userName:' '/commit:apphost' | Out-Null
     & icacls $Path /grant "IIS AppPool\${PoolName}:(OI)(CI)RX" /T /Q | Out-Null
     & "$env:windir\System32\inetsrv\appcmd.exe" start site "/site.name:$SiteName" 2>$null | Out-Null # уже запущен — не ошибка
 }
