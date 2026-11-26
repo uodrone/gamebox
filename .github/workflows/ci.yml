@@ -127,17 +127,27 @@ jobs:
           docker run -d --name gamebox --network mon -e GameBox__TokenSecret=ci-secret-0123456789-0123456789-abcdef gamebox-server
           docker run -d --name prometheus --network mon -p 9090:9090 -v "$PWD/deploy/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0
           docker run -d --name grafana --network mon -p 3000:3000 -e GF_AUTH_ANONYMOUS_ENABLED=true -e GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer             -v "$PWD/deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" -v "$PWD/deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro" grafana/grafana:12.0.0
-          for i in $(seq 1 30); do
-            up=$(curl -s 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22gamebox%22%7D' | grep -o '"value":\[[^]]*\]' || true)
-            echo "$up" | grep -q '"1"' && break; sleep 3
-          done
-          echo "$up" | grep -q '"1"'
-          curl -s 'http://localhost:9090/api/v1/query?query=gamebox_rooms_active' | grep -q 'waiting'
-          curl -s 'http://localhost:9090/api/v1/rules' | grep -q 'RoomTickSlow'
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/api/health && break; sleep 2; done
-          curl -sf -u admin:admin 'http://localhost:3000/api/search?query=GameBox' | grep -q 'gamebox-overview'
+          # каждая проверка ждёт своего события до 90 с: сбор метрик, загрузка правил и дашборда идут в своём темпе
+          wait_for() {
+            local what="$1"; shift
+            for i in $(seq 1 45); do
+              if "$@" >/dev/null 2>&1; then echo "ok: $what"; return 0; fi
+              sleep 2
+            done
+            echo "не дождались: $what"; return 1
+          }
+          prom() { curl -sf "http://localhost:9090/api/v1/$1" | grep -q "$2"; }
+          wait_for 'Prometheus собирает сервер игр' prom 'query?query=up%7Bjob%3D%22gamebox%22%7D' '"value":\[[^]]*,"1"\]'
+          wait_for 'метрика комнат сервера игр' prom 'query?query=gamebox_rooms_active' 'waiting'
+          wait_for 'правила алертов загружены' prom 'rules' 'RoomTickSlow'
+          wait_for 'Grafana запущена' curl -sf -o /dev/null http://localhost:3000/api/health
+          grafana_dashboard() { curl -sf -u admin:admin 'http://localhost:3000/api/search?query=GameBox' | grep -q 'gamebox-overview'; }
+          wait_for 'дашборд GameBox загружен' grafana_dashboard
           # источник данных Grafana действительно ходит в Prometheus: запрос панели возвращает ряды сервера игр
-          curl -sf -u admin:admin -H 'content-type: application/json' http://localhost:3000/api/ds/query             -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"gamebox_rooms_active","instant":true}]}'             | grep -q 'gamebox_rooms_active'
+          grafana_query() {
+            curl -sf -u admin:admin -H 'content-type: application/json' http://localhost:3000/api/ds/query               -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"gamebox_rooms_active","instant":true}]}'               | grep -q 'gamebox_rooms_active'
+          }
+          wait_for 'Grafana получает ряды из Prometheus' grafana_query
           docker rm -f grafana prometheus gamebox
       - name: Alertmanager — конфигурация и доставка алерта в Telegram (фиктивный API)
         run: |
