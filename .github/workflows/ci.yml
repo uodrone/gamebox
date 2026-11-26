@@ -395,8 +395,8 @@ jobs:
           b=http://localhost:8090
           for i in $(seq 1 30); do curl -sf $b/health && break; sleep 2; done; echo
           curl -sf $b/ | grep -q '<title>SnowCraft'
-          curl -sf $b/config.json | tee /dev/stderr | grep -q '"snowcraft":"http://localhost:8090/"'
-          curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q 'http://localhost:8091'
+          curl -sf $b/config.json > config.json; cat config.json; echo; grep -q '"snowcraft":"http://localhost:8090/"' config.json
+          curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' > csp.txt; cat csp.txt; grep -q 'http://localhost:8091' csp.txt
           curl -sf http://localhost:8091/ | grep -q 'http://localhost:8090/embed.js'
           curl -sf -o /dev/null $b/embed.js
           test "$(curl -s -o /dev/null -w '%{http_code}' $b/metrics)" = 404
