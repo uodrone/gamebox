@@ -399,10 +399,11 @@ jobs:
           curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' > csp.txt; cat csp.txt; grep -q 'http://localhost:8091' csp.txt
           curl -s -w ' HTTP %{http_code}' http://localhost:8091/ > embed-test.txt; tail -c 300 embed-test.txt; echo
           grep -q 'http://localhost:8090/embed.js' embed-test.txt
-          curl -sf -o /dev/null $b/embed.js
-          test "$(curl -s -o /dev/null -w '%{http_code}' $b/metrics)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' $b/swagger/index.html)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x)" = 404
+          expect() { local want=$1; shift; local got; got=$(curl -s -o /dev/null -w '%{http_code}' "$@"); echo "$got ${*: -1}"; test "$got" = "$want"; }
+          expect 200 $b/embed.js
+          expect 404 $b/metrics
+          expect 404 $b/swagger/index.html
+          expect 404 -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x
           python - <<'PY'
           import json, urllib.request, urllib.error
           vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json', encoding='utf-8'))['vectors']
