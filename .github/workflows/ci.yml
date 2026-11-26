@@ -403,7 +403,7 @@ jobs:
           expect 200 $b/embed.js
           expect 404 $b/metrics
           expect 404 $b/swagger/index.html
-          expect 404 -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x
+          expect 404 -X PUT -d '' -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x
           python - <<'PY'
           import json, urllib.request, urllib.error
           vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json', encoding='utf-8'))['vectors']
