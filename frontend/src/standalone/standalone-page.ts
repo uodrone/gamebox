@@ -27,6 +27,7 @@ class StandaloneText {
   static readonly blocked = 'Этот ник недоступен. Выберите другой.';
   static readonly rejected = 'Сервер не подтвердил результат партии, поэтому он не сохранён.';
   static readonly badNick = 'Такой ник нельзя использовать. Выберите другой.';
+  static readonly nickLocked = 'Ник в дуэли не меняется: вернитесь в меню, смените ник и начните новую дуэль.';
   static readonly nickRules = 'Ник — от 2 до 24 символов: буквы, цифры, пробел и знаки _ - .';
   static readonly offline = 'Сервер недоступен: можно играть с компьютером.';
   static readonly tooMany = 'Слишком много попыток. Подождите минуту.';
@@ -73,8 +74,9 @@ export class StandalonePage {
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
     // страница, API и WebSocket — на одном адресе
     this.api = new platform.GameBoxApi({ baseUrl: window.location.origin, nick: this.memory.nick || null });
+    // гостевая сессия вкладки годится, только если вошла под тем же ником, что в поле (иначе соперник увидит прежний)
     const saved = this.session.player;
-    if (saved) {
+    if (saved && (!this.memory.nick || saved.nick === this.memory.nick)) {
       this.api.token = saved.token;
       this.api.player = saved;
     }
@@ -187,6 +189,13 @@ export class StandalonePage {
         onEvent: (e) => this.onDuelEvent(e),
       }),
     );
+    this.lockNick(true);
+  }
+
+  /** В комнате соперник уже видит ник, с которым вы вошли: сменить его можно только в меню, до новой дуэли. */
+  private lockNick(locked: boolean): void {
+    this.el.nick.disabled = locked;
+    this.el.nick.title = locked ? StandaloneText.nickLocked : '';
   }
 
   /* ---------- результат соло ---------- */
@@ -292,6 +301,7 @@ export class StandalonePage {
     if (!this.current) return;
     try { this.current.destroy(); } catch { /* уже уничтожена */ }
     this.current = null;
+    this.lockNick(false);
   }
 
   toMenu(): void {

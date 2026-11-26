@@ -7,6 +7,11 @@
   color: var(--muted);
 }
 
+.nick-field input:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
 .nick-field input {
   width: 13em;
   padding: 6px 10px;
