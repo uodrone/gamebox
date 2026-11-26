@@ -16,6 +16,8 @@ deploy/rathole/*.toml
 deploy/*/secrets/
 # резервные копии баз (deploy/home)
 deploy/*/backups/
+# сборки без Docker (deploy/native)
+deploy/native/out/
 *.dump
 
 # IDE и ОС

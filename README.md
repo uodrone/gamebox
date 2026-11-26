@@ -141,7 +141,7 @@ node tools/smoke/identity-smoke.mjs            # регистрация → пи
 docker compose -f deploy/dev/compose.yml up --build      # платформа :8081, Identity :8082, письма :8025
 ```
 
-Отдельная версия SnowCraft без платформы и аккаунтов (рекорды по нику, встраивание на один сайт, за nginx организации) — `deploy/standalone`, инструкция для администраторов — [docs/STANDALONE.md](docs/STANDALONE.md).
+Отдельная версия SnowCraft без платформы и аккаунтов (рекорды по нику, встраивание на один сайт, за nginx организации) — `deploy/standalone`, инструкция для администраторов — [docs/STANDALONE.md](docs/STANDALONE.md); без Docker (IIS, systemd) — `deploy/native`, [docs/STANDALONE-NATIVE.md](docs/STANDALONE-NATIVE.md).
 
 Продакшен на одной машине со статическим IP — `deploy/home` (Caddy, статика, GameBox, Identity, PostgreSQL с ежедневными копиями, мониторинг), пошагово — [docs/DEPLOY-HOME.md](docs/DEPLOY-HOME.md).
 

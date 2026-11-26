@@ -282,3 +282,77 @@ jobs:
           docker compose -f deploy/standalone/compose.yml ps -a || true
           docker compose -f deploy/standalone/compose.yml logs --tail 60 || true
           docker logs nginx 2>&1 | tail -30 || true
+
+  standalone-iis:
+    name: Отдельная версия SnowCraft в IIS без Docker (Windows, WebSocket, рекорды по нику)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+      - name: Папка сайта (deploy/native/build-package.mjs)
+        run: node deploy/native/build-package.mjs --admin-token ci-admin-token
+      - name: IIS с WebSocket и ASP.NET Core Hosting Bundle (.NET 10)
+        run: |
+          Enable-WindowsOptionalFeature -Online -All -NoRestart -FeatureName IIS-WebServerRole, IIS-WebServer, IIS-CommonHttpFeatures, IIS-StaticContent, IIS-DefaultDocument, IIS-HttpErrors, IIS-RequestFiltering, IIS-WebSockets | Out-Null
+          $index = Invoke-RestMethod https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
+          $release = $index.releases | Where-Object { $_.'release-version' -eq $index.'latest-release' }
+          $file = $release.'aspnetcore-runtime'.files | Where-Object { $_.name -eq 'dotnet-hosting-win.exe' }
+          Write-Host "Hosting Bundle $($index.'latest-release'): $($file.url)"
+          Invoke-WebRequest $file.url -OutFile "$env:RUNNER_TEMP\hosting.exe"
+          if ((Get-FileHash "$env:RUNNER_TEMP\hosting.exe" -Algorithm SHA512).Hash -ne $file.hash) { throw 'контрольная сумма Hosting Bundle не совпала' }
+          Start-Process "$env:RUNNER_TEMP\hosting.exe" -ArgumentList '/install', '/quiet', '/norestart' -Wait
+          net stop was /y
+          net start w3svc
+      - name: Сайты IIS (deploy/native/iis-setup.ps1), повторный запуск не ломает настройку
+        run: |
+          .\deploy\native\iis-setup.ps1
+          .\deploy\native\iis-setup.ps1
+      - name: Страница, встраивание, закрытые адреса, рекорды по нику и дуэль через WebSocket
+        shell: bash
+        run: |
+          b=http://localhost:8090
+          for i in $(seq 1 30); do curl -sf $b/health && break; sleep 2; done; echo
+          curl -sf $b/ | grep -q '<title>SnowCraft'
+          curl -sf $b/config.json | tee /dev/stderr | grep -q '"snowcraft":"http://localhost:8090/"'
+          curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q 'http://localhost:8091'
+          curl -sf http://localhost:8091/ | grep -q 'http://localhost:8090/embed.js'
+          curl -sf -o /dev/null $b/embed.js
+          test "$(curl -s -o /dev/null -w '%{http_code}' $b/metrics)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' $b/swagger/index.html)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x)" = 404
+          python - <<'PY'
+          import json, urllib.request, urllib.error
+          vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json', encoding='utf-8'))['vectors']
+          v = next(x for x in vectors if x['name'] == 'solo-finished-lost')
+          def post(nick, score):
+              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
+              req = urllib.request.Request('http://localhost:8090/api/v1/nick-scores', json.dumps(body).encode(), {'content-type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req) as r: return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
+          status, r = post('IIS CI', v['final']['score'])
+          print(status, r); assert status == 200 and r['stored'] and r['rank'] == 1
+          status, r = post('Cheater CI', 9999)
+          print(status, r); assert status == 200 and not r['accepted']
+          board = json.loads(urllib.request.urlopen('http://localhost:8090/api/v1/nick-scores/snowcraft').read())
+          print(board); assert [row['nick'] for row in board['top']] == ['IIS CI']
+          PY
+          token=$(curl -sf -X POST -H 'content-type: application/json' -d '{"nick":"Guest CI"}' $b/api/v1/guest-sessions | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          ticket=$(curl -sf -X POST -H 'content-type: application/json' -H "authorization: Bearer $token" -H "Origin: $b" \
+            -d '{"game":"snowcraft","mode":"duel"}' $b/api/v1/rooms | python -c "import sys,json;print(json.load(sys.stdin)['ticket'])")
+          ws() { curl -s --http1.1 -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $1" "$b/ws?ticket=$ticket&v=2" || true; }
+          ws "$b" > ws.txt; head -5 ws.txt; grep -q ' 101' ws.txt
+          ws https://evil.example > ws-evil.txt
+          if grep -q ' 101' ws-evil.txt; then echo 'чужой Origin открыл WebSocket'; exit 1; fi
+      - name: Диагностика при сбое
+        if: failure()
+        run: |
+          & "$env:windir\System32\inetsrv\appcmd.exe" list site
+          & "$env:windir\System32\inetsrv\appcmd.exe" list apppool
+          Get-WinEvent -LogName Application -MaxEvents 40 | Where-Object { $_.ProviderName -match 'AspNetCore|IIS' } | Format-List TimeCreated, ProviderName, Message

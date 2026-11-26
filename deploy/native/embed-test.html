@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка встраивания SnowCraft</title>
+  <style>
+    body { margin: 0; padding: 24px 16px; font-family: system-ui, sans-serif; background: #f4f6f9; color: #1c2430; }
+    main { max-width: 960px; margin: 0 auto; }
+    code { background: #e3e8ef; padding: 1px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Страница сайта со встроенной игрой</h1>
+    <p>Так игра выглядит на странице сайта. Код встраивания ниже — тот же, что вставляется на настоящую страницу, только с адресом <code>__SITE_URL__</code>.</p>
+    <div data-gamebox-game="snowcraft" data-gamebox-site="main"></div>
+    <script src="__SITE_URL__embed.js" defer></script>
+    <p>Приглашение в дуэль копирует ссылку на эту страницу: откройте её во второй вкладке, чтобы сыграть против себя.</p>
+  </main>
+</body>
+</html>

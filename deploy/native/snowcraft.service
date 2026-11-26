@@ -1,0 +1,32 @@
+# SnowCraft (отдельная версия) на Linux без Docker — docs/STANDALONE-NATIVE.md.
+# Папка сайта из build-package.mjs копируется в /opt/snowcraft, настройки — /etc/snowcraft/snowcraft.env (chmod 600).
+#   sudo cp snowcraft.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now snowcraft
+# Снаружи — nginx организации с deploy/nginx/snowcraft.conf (upstream 127.0.0.1:8080).
+[Unit]
+Description=SnowCraft (отдельная версия): сервер игр и страница игры
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=snowcraft
+Group=snowcraft
+WorkingDirectory=/opt/snowcraft
+ExecStart=/usr/bin/dotnet /opt/snowcraft/GameBox.Server.dll
+Environment=ASPNETCORE_URLS=http://127.0.0.1:8080
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_gcServer=0
+Environment=GameBox__StaticRoot=wwwroot
+Environment=GameBox__NickScores__Enabled=true
+Environment=GameBox__TrustedProxies__0=127.0.0.1
+EnvironmentFile=/etc/snowcraft/snowcraft.env
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
