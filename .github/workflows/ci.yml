@@ -283,6 +283,83 @@ jobs:
           docker compose -f deploy/standalone/compose.yml logs --tail 60 || true
           docker logs nginx 2>&1 | tail -30 || true
 
+  standalone-linux:
+    name: Отдельная версия SnowCraft в Linux без Docker (systemd, PostgreSQL, nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: server/global.json
+      - name: Папка сайта (deploy/native/build-package.mjs)
+        run: node deploy/native/build-package.mjs
+      - name: PostgreSQL на машине
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "CREATE USER snowcraft WITH PASSWORD 'ci-db-password'"
+          sudo -u postgres psql -c "CREATE DATABASE snowcraft OWNER snowcraft"
+      - name: Сервис systemd по docs/STANDALONE-NATIVE.md
+        run: |
+          test -x /usr/bin/dotnet || sudo ln -s "$(command -v dotnet)" /usr/bin/dotnet
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin snowcraft
+          sudo mkdir -p /opt/snowcraft /etc/snowcraft
+          sudo cp -r deploy/native/out/snowcraft/. /opt/snowcraft/
+          sudo rm /opt/snowcraft/web.config
+          sudo chown -R root:snowcraft /opt/snowcraft && sudo chmod -R o-rwx /opt/snowcraft
+          sed -e 's/^GameBox__TokenSecret=$/GameBox__TokenSecret=ci-token-secret-0123456789abcdef0123/' \
+              -e 's/Password=$/Password=ci-db-password/' \
+              -e 's/^GameBox__NickScores__AdminToken=$/GameBox__NickScores__AdminToken=ci-admin-token/' \
+              deploy/native/snowcraft.env.example | sudo tee /etc/snowcraft/snowcraft.env > /dev/null
+          sudo chmod 600 /etc/snowcraft/snowcraft.env
+          sudo cp deploy/native/snowcraft.service /etc/systemd/system/
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now snowcraft
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/health && break; sleep 2; done; echo
+          curl -sf http://127.0.0.1:8080/health
+      - name: nginx на машине (deploy/nginx/snowcraft.conf без изменений)
+        run: |
+          sudo apt-get install -y -qq nginx > /dev/null
+          sudo mkdir -p /etc/nginx/ssl
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=snowcraft.example.ru' \
+            -keyout /etc/nginx/ssl/snowcraft.example.ru.key -out /etc/nginx/ssl/snowcraft.example.ru.crt
+          sudo cp deploy/nginx/snowcraft.conf /etc/nginx/conf.d/snowcraft.conf
+          sudo nginx -t
+          sudo systemctl restart nginx
+      - name: Страница, рекорды в PostgreSQL, закрытые адреса и дуэль через WebSocket
+        run: |
+          r='--resolve snowcraft.example.ru:443:127.0.0.1 --resolve snowcraft.example.ru:80:127.0.0.1'
+          b=https://snowcraft.example.ru
+          curl -s $r -o /dev/null -w '%{http_code} %{redirect_url}\n' http://snowcraft.example.ru/ | tee /dev/stderr | grep -q '301 https://snowcraft.example.ru/'
+          curl -sfk $r $b/ | grep -q '<title>SnowCraft'
+          curl -sfk $r $b/config.json | grep -q '"snowcraft":"https://snowcraft.example.ru/"'
+          curl -sIk $r "$b/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q 'https://example.ru https://www.example.ru'
+          test "$(curl -sk $r -o /dev/null -w '%{http_code}' $b/metrics)" = 404
+          test "$(curl -sk $r -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x)" = 404
+          curl -sfk $r -X POST -H 'content-type: application/json' --data-binary @- $b/api/v1/nick-scores > /tmp/score.json <<<"$(python3 -c "
+          import json; v = next(x for x in json.load(open('shared/test-vectors/snowcraft/vectors.json'))['vectors'] if x['name'] == 'solo-finished-lost')
+          print(json.dumps({'nick': 'Linux CI', 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': v['final']['score'], 'version': 2}}))")"
+          cat /tmp/score.json; grep -q '"stored":true' /tmp/score.json
+          # рекорд лежит в PostgreSQL и переживает перезапуск сервиса
+          sudo -u postgres psql -d snowcraft -tAc "select nick from nick_scores" | grep -q 'Linux CI'
+          sudo systemctl restart snowcraft
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/health > /dev/null && break; sleep 2; done
+          curl -sfk $r $b/api/v1/nick-scores/snowcraft | tee /dev/stderr | grep -q '"nick":"Linux CI"'
+          token=$(curl -sfk $r -X POST -H 'content-type: application/json' -d '{"nick":"Guest CI"}' $b/api/v1/guest-sessions | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          ticket=$(curl -sfk $r -X POST -H 'content-type: application/json' -H "authorization: Bearer $token" -H "Origin: $b" \
+            -d '{"game":"snowcraft","mode":"duel"}' $b/api/v1/rooms | python3 -c "import sys,json;print(json.load(sys.stdin)['ticket'])")
+          curl -sk $r --http1.1 -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $b" "$b/ws?ticket=$ticket&v=2" > /tmp/ws.txt || true
+          head -3 /tmp/ws.txt; grep -q ' 101' /tmp/ws.txt
+      - name: Диагностика при сбое
+        if: failure()
+        run: |
+          sudo systemctl status snowcraft --no-pager || true
+          sudo journalctl -u snowcraft --no-pager -n 60 || true
+          sudo tail -30 /var/log/nginx/error.log || true
+
   standalone-iis:
     name: Отдельная версия SnowCraft в IIS без Docker (Windows, WebSocket, рекорды по нику)
     runs-on: windows-latest

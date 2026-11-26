@@ -152,4 +152,4 @@ CREATE DATABASE snowcraft OWNER snowcraft;
 | Копии базы | контейнер `backup` | планировщик заданий или cron (раздел 4) |
 | Настройки | `.env` | `web.config` (IIS) или `/etc/snowcraft/snowcraft.env` (Linux) |
 | Обновление .NET | пересборка образа | обновление Runtime или Hosting Bundle на сервере |
-| Проверка в CI | задача «Отдельная версия SnowCraft» | задача «Отдельная версия SnowCraft в IIS»: Windows, настоящий IIS, WebSocket |
+| Проверка в CI | задача «Отдельная версия SnowCraft» | «…в IIS без Docker» (Windows, настоящий IIS, WebSocket) и «…в Linux без Docker» (systemd, PostgreSQL, nginx — ровно по разделам 4–5) |
