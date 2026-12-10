@@ -112,8 +112,9 @@
 | `GameBox__Audience` | `gamebox` | Аудитория токенов |
 | `GameBox__Season` | `s1` | Сезон таблиц лидеров |
 | `GameBox__GuestTokenMinutes` | `15` | Срок собственных гостевых токенов |
-| `GameBox__RoomTtlSeconds` | `600` | Сколько живёт комната-приглашение |
-| `GameBox__ReconnectGraceSeconds` | `30` | Grace-период переподключения |
+| `GameBox__GuestRenewDays` | `30` | Сколько дней после истечения гостевой токен годится для продления с тем же игроком (один браузер — один гость) |
+| `GameBox__RoomTtlSeconds` | `600` | Сколько живёт комната-приглашение, если соперник не пришёл |
+| `GameBox__ReconnectGraceSeconds` | `30` | Grace-период переподключения; столько же ждёт комната, если создатель закрыл вкладку до начала матча |
 | `GameBox__HeartbeatTimeoutSeconds` | `20` | Отключение без heartbeat |
 | `GameBox__QuickMatchWaitSeconds` | `15` | Ожидание в быстрой игре |
 | `GameBox__MaxRoomsPerPlayer` | `3` | Открытых комнат на игрока |

@@ -57,6 +57,12 @@ public sealed class GameBoxOptions
     public NickScoresOptions NickScores { get; set; } = new();
 
     public int GuestTokenMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// Сколько дней после истечения гостевой токен годится для продления с тем же player_id:
+    /// один браузер — один гость, пока он заходит хотя бы раз в этот срок.
+    /// </summary>
+    public int GuestRenewDays { get; set; } = 30;
     public int RoomTtlSeconds { get; set; } = 600;
     public int ReconnectGraceSeconds { get; set; } = 30;
     public int HeartbeatTimeoutSeconds { get; set; } = 20;

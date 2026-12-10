@@ -38,7 +38,8 @@ export class StandalonePage {
 
   private readonly params = new URLSearchParams(window.location.search);
   private readonly bridge = new HostBridge(this.params);
-  private readonly session = new GuestSession();
+  /** Гость — на браузер, а не на вкладку: новые вкладки не размножают игроков и их комнаты. */
+  private readonly session = new GuestSession('browser');
   private readonly memory = new NickMemory();
   private readonly api: GameBoxApi;
   private readonly scores: NickScoresClient;
@@ -74,11 +75,13 @@ export class StandalonePage {
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
     // страница, API и WebSocket — на одном адресе
     this.api = new platform.GameBoxApi({ baseUrl: window.location.origin, nick: this.memory.nick || null });
-    // гостевая сессия вкладки годится, только если вошла под тем же ником, что в поле (иначе соперник увидит прежний)
-    const saved = this.session.player;
-    if (saved && (!this.memory.nick || saved.nick === this.memory.nick)) {
-      this.api.token = saved.token;
-      this.api.player = saved;
+    // прежний токен браузера (даже истёкший) — чтобы сервер продлил того же гостя;
+    // готовым игроком он считается, только если токен действует и ник совпадает с полем (иначе соперник увидит прежний)
+    const last = this.session.lastPlayer;
+    if (last) {
+      this.api.token = last.token;
+      const fresh = this.session.player;
+      this.api.player = fresh && (!this.memory.nick || fresh.nick === this.memory.nick) ? fresh : null;
     }
     this.scores = new NickScoresClient(this.api, StandalonePage.GAME);
     this.board = new NickBoardView(this.el.leaderboard, this.scores);
@@ -270,16 +273,17 @@ export class StandalonePage {
 
   /* ---------- ник и сессия ---------- */
 
-  /** Ник для дуэлей (его видит соперник) и для таблицы. Новый ник — новая гостевая сессия при следующей дуэли. */
+  /**
+   * Ник для дуэлей (его видит соперник) и для таблицы. Новый ник — новый токен при следующей дуэли,
+   * но тот же гость: прежний токен остаётся в api.token, и сервер продлевает игрока с новым ником.
+   */
   private rememberNick(nick: string): void {
     const clean = nick.trim().replace(/\s+/g, ' ');
     if (clean === this.memory.nick) return;
     this.memory.nick = clean;
     this.el.nick.value = clean;
     this.api.nick = clean || null;
-    this.api.token = null;
     this.api.player = null;
-    this.session.player = null;
   }
 
   private rememberGuest(): void {

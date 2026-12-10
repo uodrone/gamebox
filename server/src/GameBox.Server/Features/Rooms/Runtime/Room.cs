@@ -279,12 +279,14 @@ public sealed class Room : IRoomContext
         if (connection is not null && !IsCurrent(seat, connection)) return;
         PlayerSeat? player;
         ClientConnection? conn;
+        bool beforeMatch, empty;
         lock (_seatLock)
         {
             player = _seats[seat].Player;
             conn = _seats[seat].Connection;
             if (player is null) return;
-            if (Status is RoomStatus.Running or RoomStatus.Finished)
+            beforeMatch = Status is not (RoomStatus.Running or RoomStatus.Finished);
+            if (!beforeMatch)
             {
                 // место в матче не освобождается: игрок считается ушедшим, матч решает модуль
                 _seats[seat].Connection = null;
@@ -294,13 +296,20 @@ public sealed class Room : IRoomContext
             {
                 _seats[seat] = new SeatState();
             }
+            empty = _seats.All(s => s.Player is null);
         }
         if (Status == RoomStatus.Countdown) SetStatus(RoomStatus.Lobby);
         _game.OnLeave(player);
         if (conn is not null) _ = conn.CloseAsync(WebSocketCloseStatus.NormalClosure, reason);
+        _logger.LogInformation("[{Code}] Место {Seat}: {Nick} ушёл ({Reason})", Code, seat, player.Nick, reason);
+        // до начала матча комната живёт, пока в ней создатель: без него приглашение уже никуда не ведёт
+        if (beforeMatch && (player.PlayerId == Owner.PlayerId || empty))
+        {
+            Close(player.PlayerId == Owner.PlayerId ? ErrorCodes.OwnerLeft : "empty");
+            return;
+        }
         UpdateLobbyStatus();
         BroadcastLobby();
-        _logger.LogInformation("[{Code}] Место {Seat}: {Nick} ушёл ({Reason})", Code, seat, player.Nick, reason);
     }
 
     private void UpdateLobbyStatus()

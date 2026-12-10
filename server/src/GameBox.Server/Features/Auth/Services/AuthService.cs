@@ -18,10 +18,23 @@ public sealed class AuthService(JwtSigner signer, NickFilter nicks, IOptions<Gam
         Identity: string.IsNullOrEmpty(options.Value.IdentityAuthority) ? null : options.Value.IdentityAuthority,
         ClientId: string.IsNullOrEmpty(options.Value.IdentityAuthority) ? null : options.Value.IdentityClientId);
 
+    /// <summary>
+    /// Гостевой вход. С прежним токеном браузера — тот же player_id (продление и смена ника),
+    /// поэтому вкладки одного браузера — один игрок, а не новый на каждую вкладку.
+    /// </summary>
     public LoginResponse LoginAsGuest(GuestLoginRequest request)
     {
-        var nick = nicks.Clean(request.Nick) ?? nicks.Generate();
-        return Issue(new PlayerIdentity($"guest:{Guid.NewGuid():N}", nick, IsGuest: true));
+        var known = KnownGuest(request.Token);
+        var nick = nicks.Clean(request.Nick) ?? known?.Nick ?? nicks.Generate();
+        return Issue(new PlayerIdentity(known?.PlayerId ?? $"guest:{Guid.NewGuid():N}", nick, IsGuest: true));
+    }
+
+    private PlayerIdentity? KnownGuest(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+        var grace = TimeSpan.FromDays(Math.Max(0, options.Value.GuestRenewDays));
+        if (!signer.TryValidate(token, options.Value.Audience, out var claims, grace)) return null;
+        return PlayerIdentity.FromClaims(claims) is { IsGuest: true } p && p.PlayerId.StartsWith("guest:", StringComparison.Ordinal) ? p : null;
     }
 
     /// <summary>Тестовый аккаунт: один и тот же ник даёт один и тот же player_id. Заменяется входом через Identity на этапе 3.</summary>

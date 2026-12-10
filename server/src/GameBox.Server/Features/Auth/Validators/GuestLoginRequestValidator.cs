@@ -8,5 +8,6 @@ public sealed class GuestLoginRequestValidator : AbstractValidator<GuestLoginReq
     public GuestLoginRequestValidator()
     {
         RuleFor(r => r.Nick).MaximumLength(64).WithMessage("Ник слишком длинный");
+        RuleFor(r => r.Token).MaximumLength(2048).WithMessage("Токен слишком длинный");
     }
 }

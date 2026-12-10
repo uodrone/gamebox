@@ -44,6 +44,18 @@ public sealed class AuthTests
     }
 
     [Fact]
+    public void Истёкший_токен_годится_для_продления_только_в_пределах_запаса()
+    {
+        var (signer, time) = Create();
+        var token = signer.Issue(new JsonObject { ["sub"] = "guest:1", ["name"] = "Ёж" }, "gamebox", TimeSpan.FromMinutes(15));
+        time.Now = time.Now.AddDays(10);
+        Assert.False(signer.TryValidate(token, "gamebox", out _));
+        Assert.True(signer.TryValidate(token, "gamebox", out _, TimeSpan.FromDays(30)));
+        time.Now = time.Now.AddDays(25);
+        Assert.False(signer.TryValidate(token, "gamebox", out _, TimeSpan.FromDays(30)));
+    }
+
+    [Fact]
     public void Короткий_секрет_не_принимается()
     {
         Assert.Throws<InvalidOperationException>(() =>

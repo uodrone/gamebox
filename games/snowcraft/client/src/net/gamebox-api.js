@@ -39,7 +39,10 @@ export class GameBoxApi {
     return data;
   }
 
-  /** Гостевой вход: токен выдаётся сразу, без регистрации. */
+  /**
+   * Гостевой вход: токен выдаётся сразу, без регистрации. Прежний токен (даже истёкший) отправляется серверу —
+   * он продлевает гостя с тем же player_id, поэтому смена ника и продление не создают нового игрока.
+   */
   async ensureGuest() {
     if (this.auth) {
       const t = await this.auth.ensure();
@@ -48,7 +51,8 @@ export class GameBoxApi {
       return t;
     }
     if (this.token && this.player && Date.parse(this.player.expiresAt) - Date.now() > 60_000) return this.player;
-    const r = await this.request('POST', '/api/v1/guest-sessions', { nick: this.nick }, { auth: false });
+    const body = this.token ? { nick: this.nick, token: this.token } : { nick: this.nick };
+    const r = await this.request('POST', '/api/v1/guest-sessions', body, { auth: false });
     this.token = r.token;
     this.player = r;
     return r;
