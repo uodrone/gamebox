@@ -22,21 +22,12 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
         }
     }
 
-    private sealed record Guest(string Token, string PlayerId, string Nick);
     private sealed record RoomTicket(string Code, string Ticket, int Seat);
     private sealed record Error(string Code, string Detail, int Status);
 
-    private async Task<Guest> GuestAsync(HttpClient http)
-    {
-        var res = await http.PostAsJsonAsync("/api/v1/guest-sessions", new { nick = (string?)null });
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<Guest>())!;
-    }
-
-    private static HttpRequestMessage Authed(HttpMethod method, string url, string token, object? body = null)
+    private static HttpRequestMessage Request(HttpMethod method, string url, object? body = null)
     {
         var req = new HttpRequestMessage(method, url) { Content = body is null ? JsonContent.Create(new { }) : JsonContent.Create(body) };
-        req.Headers.Authorization = new("Bearer", token);
         return req;
     }
 
@@ -224,79 +215,12 @@ public sealed class DuelFlowTests(DuelFlowTests.Factory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task Гость_продлевается_с_тем_же_playerId_и_новым_ником()
-    {
-        var http = factory.CreateClient();
-        var first = await GuestAsync(http);
-
-        var renewed = await http.PostAsJsonAsync("/api/v1/guest-sessions", new { nick = "Новый Ник", token = first.Token });
-        var r = (await renewed.Content.ReadFromJsonAsync<Guest>())!;
-        Assert.Equal(first.PlayerId, r.PlayerId);
-        Assert.Equal("Новый Ник", r.Nick);
-
-        var keepNick = (await (await http.PostAsJsonAsync("/api/v1/guest-sessions", new { token = r.Token })).Content.ReadFromJsonAsync<Guest>())!;
-        Assert.Equal(first.PlayerId, keepNick.PlayerId);
-        Assert.Equal("Новый Ник", keepNick.Nick);
-
-        var forged = (await (await http.PostAsJsonAsync("/api/v1/guest-sessions", new { token = first.Token + "x" })).Content.ReadFromJsonAsync<Guest>())!;
-        Assert.NotEqual(first.PlayerId, forged.PlayerId);
-    }
-
-    [Fact]
-    public async Task Создатель_вышел_до_матча_комната_закрыта()
-    {
-        var http = factory.CreateClient();
-        var a = await GuestAsync(http);
-        var b = await GuestAsync(http);
-        var room = (await (await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", a.Token, new { game = "snowcraft", mode = "duel" })))
-            .Content.ReadFromJsonAsync<RoomTicket>())!;
-        var join = (await (await http.SendAsync(Authed(HttpMethod.Post, $"/api/v1/rooms/{room.Code}/seats", b.Token)))
-            .Content.ReadFromJsonAsync<RoomTicket>())!;
-        await using var wa = await ConnectAsync(room.Ticket);
-        await using var wb = await ConnectAsync(join.Ticket);
-        await wa.WaitForAsync(Ws.Type("welcome"));
-        await wb.WaitForAsync(Ws.Type("welcome"));
-
-        await wa.SendAsync("leave");
-        // второй игрок узнаёт причину из сообщения bye или из причины закрытия: что придёт первым — не гарантировано
-        string? reason;
-        try { reason = Ws.Data(await wb.WaitForAsync(Ws.Type("bye"))).GetProperty("code").GetString(); }
-        catch (InvalidOperationException) { reason = wb.Socket.CloseStatusDescription; }
-        Assert.Equal("owner_left", reason);
-        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/v1/rooms/{room.Code}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Ушёл_приглашённый_комната_ждёт_другого()
-    {
-        var http = factory.CreateClient();
-        var a = await GuestAsync(http);
-        var b = await GuestAsync(http);
-        var room = (await (await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/rooms", a.Token, new { game = "snowcraft", mode = "duel" })))
-            .Content.ReadFromJsonAsync<RoomTicket>())!;
-        var join = (await (await http.SendAsync(Authed(HttpMethod.Post, $"/api/v1/rooms/{room.Code}/seats", b.Token)))
-            .Content.ReadFromJsonAsync<RoomTicket>())!;
-        await using var wa = await ConnectAsync(room.Ticket);
-        await using var wb = await ConnectAsync(join.Ticket);
-        await wa.WaitForAsync(Ws.Type("welcome"));
-        await wb.WaitForAsync(Ws.Type("welcome"));
-
-        await wb.SendAsync("leave");
-        await wa.WaitForAsync(m => Ws.Type("lobby")(m) && Ws.Data(m).GetProperty("players")[1].GetProperty("nick").ValueKind == JsonValueKind.Null);
-        var state = await http.GetFromJsonAsync<JsonElement>($"/api/v1/rooms/{room.Code}");
-        Assert.Equal("waiting", state.GetProperty("status").GetString());
-        Assert.Equal(1, state.GetProperty("seatsTaken").GetInt32());
-    }
-
-    [Fact]
     public async Task Быстрая_игра_сводит_двух_игроков()
     {
         var http = factory.CreateClient();
-        var a = await GuestAsync(http);
-        var b = await GuestAsync(http);
-        var first = http.SendAsync(Authed(HttpMethod.Post, "/api/v1/quick-matches", a.Token, new { game = "snowcraft", mode = "duel" }));
+        var first = http.SendAsync(Request(HttpMethod.Post, "/api/v1/quick-matches", new { game = "snowcraft", mode = "duel" }));
         await Task.Delay(200);
-        var second = await http.SendAsync(Authed(HttpMethod.Post, "/api/v1/quick-matches", b.Token, new { game = "snowcraft", mode = "duel" }));
+        var second = await http.SendAsync(Request(HttpMethod.Post, "/api/v1/quick-matches", new { game = "snowcraft", mode = "duel" }));
         var rb = await second.Content.ReadFromJsonAsync<JsonElement>();
         var ra = await (await first).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("matched", ra.GetProperty("status").GetString());

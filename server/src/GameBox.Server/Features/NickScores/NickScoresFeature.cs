@@ -4,6 +4,7 @@ using GameBox.Server.Features.NickScores.Dtos;
 using GameBox.Server.Features.NickScores.Repositories;
 using GameBox.Server.Features.NickScores.Services;
 using GameBox.Server.Features.NickScores.Validators;
+using GameBox.Server.Shared.Replay;
 
 namespace GameBox.Server.Features.NickScores;
 
@@ -12,6 +13,7 @@ public static class NickScoresFeature
 {
     public static IServiceCollection AddNickScoresFeature(this IServiceCollection services)
     {
+        services.AddScoped<ISoloReplayVerifier, SoloReplayVerifier>();
         services.AddScoped<INickScoreRepository, NickScoreRepository>();
         services.AddScoped<INickScoreService, NickScoreService>();
         services.AddScoped<NickAdminFilter>();

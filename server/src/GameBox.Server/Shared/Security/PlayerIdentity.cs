@@ -3,15 +3,12 @@ using System.Text.Json.Nodes;
 
 namespace GameBox.Server.Shared.Security;
 
-/// <summary>Игрок из токена: sub, тип (гость или аккаунт), ник.</summary>
+/// <summary>Игрок: стабильный id, ник, признак гостя.</summary>
 public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
 {
     public const string SubjectClaim = "sub";
     public const string NickClaim = "name";
     public const string TypeClaim = "typ";
-
-    /// <summary>Тип игрока в токенах Identity Server.</summary>
-    public const string PlayerTypeClaim = "player_type";
     public const string AccountType = "account";
     public const string GuestType = "guest";
 
@@ -29,8 +26,7 @@ public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
         var sub = principal.FindFirstValue(SubjectClaim);
         var nick = principal.FindFirstValue(NickClaim);
         if (string.IsNullOrEmpty(sub) || string.IsNullOrEmpty(nick)) return null;
-        var type = principal.FindFirstValue(PlayerTypeClaim) ?? principal.FindFirstValue(TypeClaim);
-        if (type == ServicePolicies.ServiceType) return null; // сервисный токен не игрок
+        var type = principal.FindFirstValue(TypeClaim);
         return new PlayerIdentity(sub, nick, type != AccountType);
     }
 

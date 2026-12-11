@@ -1,4 +1,4 @@
-using GameBox.Server.Features.Rooms.Dtos;
+﻿using GameBox.Server.Features.Rooms.Dtos;
 
 namespace GameBox.Server.Features.Rooms.Services;
 
@@ -11,6 +11,6 @@ public interface IRoomService
     /// <summary>Сведения о комнате.</summary>
     RoomDto Get(string code);
 
-    /// <summary>Занять место в комнате (повторный вызов тем же игроком вернёт его место).</summary>
-    RoomTicketDto TakeSeat(string code);
+    /// <summary>Занять место в комнате (повторный вызов тем же игроком вернёт его место). Ник нужен в режиме без авторизации: по нему сервер узнаёт игрока.</summary>
+    RoomTicketDto TakeSeat(string code, string? nick);
 }

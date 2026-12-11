@@ -1,4 +1,4 @@
-// Страница отдельной версии SnowCraft (без платформы и аккаунтов): игра с компьютером, дуэль с другом по ссылке,
+﻿// Страница отдельной версии SnowCraft (без платформы и аккаунтов): игра с компьютером, дуэль с другом по ссылке,
 // быстрая игра и таблица рекордов по нику, который игрок вводит после партии. Встраивается на сайт через embed.js.
 import { GameBoxMessages } from '../shared/messages';
 import { GuestSession } from '../shell/guest-session';
@@ -38,8 +38,7 @@ export class StandalonePage {
 
   private readonly params = new URLSearchParams(window.location.search);
   private readonly bridge = new HostBridge(this.params);
-  /** Гость — на браузер, а не на вкладку: новые вкладки не размножают игроков и их комнаты. */
-  private readonly session = new GuestSession('browser');
+  private readonly session = new GuestSession();
   private readonly memory = new NickMemory();
   private readonly api: GameBoxApi;
   private readonly scores: NickScoresClient;
@@ -75,14 +74,7 @@ export class StandalonePage {
   constructor(private readonly platform: SnowCraftPlatformGlobal) {
     // страница, API и WebSocket — на одном адресе
     this.api = new platform.GameBoxApi({ baseUrl: window.location.origin, nick: this.memory.nick || null });
-    // прежний токен браузера (даже истёкший) — чтобы сервер продлил того же гостя;
-    // готовым игроком он считается, только если токен действует и ник совпадает с полем (иначе соперник увидит прежний)
-    const last = this.session.lastPlayer;
-    if (last) {
-      this.api.token = last.token;
-      const fresh = this.session.player;
-      this.api.player = fresh && (!this.memory.nick || fresh.nick === this.memory.nick) ? fresh : null;
-    }
+    // гостевую сессию не заводим: в режиме без авторизации сервер узнаёт игрока по нику в запросе
     this.scores = new NickScoresClient(this.api, StandalonePage.GAME);
     this.board = new NickBoardView(this.el.leaderboard, this.scores);
     document.documentElement.dataset.theme = this.params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -131,7 +123,6 @@ export class StandalonePage {
     this.setBusy(true, StandaloneText.creating);
     try {
       const t = await this.api.createRoom(StandalonePage.GAME, 'duel');
-      this.rememberGuest();
       this.session.rememberTicket(t);
       const url = (await this.bridge.requestInviteLink(t.code)) ?? StandalonePage.inviteUrl(t.code);
       this.el.inviteUrl.value = url;
@@ -146,8 +137,7 @@ export class StandalonePage {
   async joinFriend(code: string): Promise<void> {
     this.setBusy(true, StandaloneText.joining);
     try {
-      const t = this.session.ticketFor(code) ?? (await this.api.joinRoom(code));
-      this.rememberGuest();
+      const t = this.session.ticketFor(code) ?? (await this.api.joinRoom(code, this.memory.nick || undefined));
       this.session.rememberTicket(t);
       this.setBusy(false, '');
       this.startDuel(t, false);
@@ -162,7 +152,6 @@ export class StandalonePage {
     this.el.cancel.hidden = false;
     try {
       const r = await this.api.quickMatch(StandalonePage.GAME, 'duel', this.quickAbort.signal);
-      this.rememberGuest();
       this.el.cancel.hidden = true;
       if (r.status === 'matched' && r.code && r.ticket) {
         this.setBusy(false, '');
@@ -273,21 +262,13 @@ export class StandalonePage {
 
   /* ---------- ник и сессия ---------- */
 
-  /**
-   * Ник для дуэлей (его видит соперник) и для таблицы. Новый ник — новый токен при следующей дуэли,
-   * но тот же гость: прежний токен остаётся в api.token, и сервер продлевает игрока с новым ником.
-   */
+  /** Ник для дуэлей (его видит соперник) и для таблицы. Новый ник — новый игрок на сервере при следующей дуэли. */
   private rememberNick(nick: string): void {
     const clean = nick.trim().replace(/\s+/g, ' ');
     if (clean === this.memory.nick) return;
     this.memory.nick = clean;
     this.el.nick.value = clean;
     this.api.nick = clean || null;
-    this.api.player = null;
-  }
-
-  private rememberGuest(): void {
-    if (this.api.player) this.session.player = this.api.player;
   }
 
   /* ---------- экраны ---------- */

@@ -395,10 +395,7 @@ export class SnowCraftDuelGame {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
-    // страница убрала игру (кнопка «Меню», новый режим): это уход из комнаты, а не обрыв связи —
-    // сервер сразу освобождает место, а комнату создателя закрывает. Закрытая вкладка — обрыв: ждём grace.
-    if (this.state !== 'over' && this.state !== 'failed') this.net.leave();
-    else this.net.close();
+    this.net.close();
     const c = this.canvas;
     c.removeEventListener('pointerdown', this.h.down);
     c.removeEventListener('pointermove', this.h.move);

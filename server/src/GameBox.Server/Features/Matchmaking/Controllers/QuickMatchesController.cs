@@ -1,14 +1,12 @@
 using GameBox.Server.Features.Matchmaking.Dtos;
 using GameBox.Server.Features.Matchmaking.Services;
 using GameBox.Server.Shared.Web;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GameBox.Server.Features.Matchmaking.Controllers;
 
 /// <summary>Быстрая игра со случайным соперником.</summary>
 [ApiController]
-[Authorize]
 [Route($"{ApiRoutes.V1}/quick-matches")]
 [Produces("application/json")]
 public sealed class QuickMatchesController(IQuickMatchService quickMatches) : ControllerBase

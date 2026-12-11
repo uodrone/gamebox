@@ -3,10 +3,11 @@ using GameBox.Server.Features.NickScores.Dtos;
 using GameBox.Server.Features.NickScores.Entities;
 using GameBox.Server.Features.NickScores.Mappers;
 using GameBox.Server.Features.NickScores.Repositories;
-using GameBox.Server.Features.Results.Services;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Persistence;
+using GameBox.Server.Shared.Replay;
 using GameBox.Server.Shared.Security;
 using Microsoft.Extensions.Options;
 

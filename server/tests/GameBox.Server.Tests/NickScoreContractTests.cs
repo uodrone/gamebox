@@ -1,9 +1,8 @@
 using GameBox.Abstractions;
 using GameBox.Server.Features.NickScores.Dtos;
 using GameBox.Server.Features.NickScores.Services;
-using GameBox.Server.Features.Results.Dtos;
-using GameBox.Server.Features.Results.Services;
 using GameBox.Server.Shared.Errors;
+using GameBox.Server.Shared.Replay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameBox.Server.Tests;
@@ -25,7 +24,7 @@ public abstract class NickScoreContractTests
 
     private Task<NickScoreResultDto> SubmitAsync(string nick, int score) =>
         Harness.RunAsync(sp => sp.GetRequiredService<INickScoreService>()
-            .SubmitAsync(new NickScoreRequest(nick, new SoloResultRequest(Game, 7, 1000, [], score, 1)), default));
+            .SubmitAsync(new NickScoreRequest(nick, new SoloRun(Game, 7, 1000, [], score, 1)), default));
 
     private Task<NickBoardDto> BoardAsync() =>
         Harness.RunAsync(sp => sp.GetRequiredService<INickScoreService>().GetBoardAsync(Game, 100, default));
@@ -138,7 +137,7 @@ public abstract class NickScoreContractTests
     /// <summary>«Сервер насчитал» заявленный счёт.</summary>
     private sealed class AcceptClaimedScore : ISoloReplayVerifier
     {
-        public Task<VerifyResult> VerifyAsync(SoloResultRequest request, CancellationToken ct) =>
-            Task.FromResult(new VerifyResult(true, request.Score, 3, "lost", null));
+        public Task<VerifyResult> VerifyAsync(SoloRun run, CancellationToken ct) =>
+            Task.FromResult(new VerifyResult(true, run.Score, 3, "lost", null));
     }
 }

@@ -1,4 +1,4 @@
-// Типы глобального объекта сборки snowcraft-platform.js (games/snowcraft/client, src/net/platform-entry.js).
+﻿// Типы глобального объекта сборки snowcraft-platform.js (games/snowcraft/client, src/net/platform-entry.js).
 
 export interface GameInstance {
   destroy(): void;
@@ -87,7 +87,7 @@ export interface GameBoxApi {
   devLogin(nick: string): Promise<GuestPlayer>;
   leaderboard(game: string, mode: string, limit?: number): Promise<LeaderboardResponse>;
   createRoom(game: string, mode: string): Promise<RoomTicket>;
-  joinRoom(code: string): Promise<RoomTicket>;
+  joinRoom(code: string, nick?: string): Promise<RoomTicket>;
   quickMatch(game: string, mode: string, signal?: AbortSignal): Promise<QuickMatchResponse>;
   cancelQuickMatch(): Promise<unknown>;
   submitSolo(run: SoloRun): Promise<SoloResultResponse>;

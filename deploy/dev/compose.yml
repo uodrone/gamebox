@@ -1,7 +1,7 @@
 # Локальная разработка в контейнерах (Docker Desktop + WSL2 на Windows): всё на одной машине, без туннеля.
 # Запуск из корня репозитория: docker compose -f deploy/dev/compose.yml up --build
-# Без контейнеров: dotnet run в server/src/GameBox.Server (статика берётся из frontend/dist) и в server/src/GameBox.Identity.
-# Адреса: платформа http://localhost:8081, игра http://snowcraft.localhost:8081, Identity http://localhost:8082, письма http://localhost:8025,
+# Без контейнеров: dotnet run в server/src/GameBox.Server (статика берётся из frontend/dist).
+# Адреса: платформа http://localhost:8081, игра http://snowcraft.localhost:8081,
 # метрики: Prometheus http://localhost:9090, Grafana http://localhost:3000.
 name: gamebox-dev
 
@@ -11,7 +11,6 @@ services:
     environment:
       POSTGRES_PASSWORD: dev-postgres
       GAMEBOX_DB_PASSWORD: dev-gamebox
-      IDENTITY_DB_PASSWORD: dev-identity
     volumes:
       - ../internal/postgres-init:/docker-entrypoint-initdb.d:ro
     ports: ["5432:5432"]
@@ -25,40 +24,9 @@ services:
       GameBox__TokenSecret: dev-only-secret-change-me-0123456789abcdef
       GameBox__AllowedOrigins__0: http://localhost:8081
       GameBox__AllowedOrigins__1: http://snowcraft.localhost:8081
-      GameBox__DevAccounts: "true"
       ConnectionStrings__GameBox: Host=postgres;Database=gamebox;Username=gamebox;Password=dev-gamebox
-      # токены Identity: issuer — адрес для браузера, ключи — напрямую по сети Docker
-      GameBox__IdentityAuthority: http://localhost:8082/
-      GameBox__IdentityInternalAddress: http://identity:8080/
-      GameBox__IdentityRequireHttps: "false"
-    depends_on: [postgres, identity]
+    depends_on: [postgres]
     ports: ["8080:8080"]
-
-  identity:
-    build:
-      context: ../..
-      dockerfile: server/src/GameBox.Identity/Dockerfile
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development # временные ключи подписи, HTTP без TLS
-      Identity__Issuer: http://localhost:8082/
-      Identity__RedirectUris__0: http://snowcraft.localhost:8081/auth/callback.html
-      Identity__PostLogoutRedirectUris__0: http://snowcraft.localhost:8081/auth/callback.html
-      Identity__AllowedOrigins__0: http://snowcraft.localhost:8081
-      Identity__GameBoxInternalUrl: http://gamebox:8080/ # удаление данных игрока после удаления аккаунта
-      ConnectionStrings__Identity: Host=postgres;Database=identity;Username=identity;Password=dev-identity
-      Email__Mode: Smtp
-      Email__Host: mailpit
-      Email__Port: "1025"
-      Email__UseStartTls: "false"
-    volumes:
-      - identity_keys:/keys
-    depends_on: [postgres, mailpit]
-    ports: ["8082:8080"]
-
-  # тестовый почтовый ящик: письма подтверждения и сброса пароля — http://localhost:8025
-  mailpit:
-    image: axllent/mailpit:v1.27
-    ports: ["8025:8025"]
 
   frontend:
     build:
@@ -75,7 +43,7 @@ services:
     volumes:
       - ../monitoring/prometheus:/etc/prometheus:ro
     ports: ["9090:9090"]
-    depends_on: [gamebox, identity, alertmanager]
+    depends_on: [gamebox, alertmanager]
 
   # без TELEGRAM_* в окружении работает «тихо»: алерты видны на http://localhost:9093
   alertmanager:
@@ -100,6 +68,3 @@ services:
       - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports: ["3000:3000"]
     depends_on: [prometheus]
-
-volumes:
-  identity_keys:
