@@ -209,7 +209,7 @@ jobs:
         run: |
           base=http://127.0.0.1:8080
           host='Host: snowcraft.example.ru'
-          curl -sf -H "$host" $base/ | grep -q '<title>SnowCraft'
+          curl -sf -H "$host" $base/ | grep -q '<title>Снежная битва</title>'
           curl -sf -H "$host" $base/config.json | tee /dev/stderr | grep -q '"snowcraft":"https://snowcraft.example.ru/"'
           curl -sf -o /dev/null $base/embed.js
           curl -sI -H "$host" "$base/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q "https://example.ru https://www.example.ru"
@@ -265,7 +265,7 @@ jobs:
           docker exec nginx nginx -t
           r='--resolve snowcraft.example.ru:443:127.0.0.1 --resolve snowcraft.example.ru:80:127.0.0.1'
           curl -s $r -o /dev/null -w '%{http_code} %{redirect_url}\n' http://snowcraft.example.ru/ | tee /dev/stderr | grep -q '301 https://snowcraft.example.ru/'
-          curl -sfk $r https://snowcraft.example.ru/ | grep -q '<title>SnowCraft'
+          curl -sfk $r https://snowcraft.example.ru/ | grep -q '<title>Снежная битва</title>'
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' https://snowcraft.example.ru/metrics)" = 404
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' https://snowcraft.example.ru/swagger/index.html)" = 404
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' https://snowcraft.example.ru/api/v1/nick-scores/snowcraft/hidden/x)" = 404
@@ -342,7 +342,7 @@ jobs:
           r='--resolve snowcraft.example.ru:443:127.0.0.1 --resolve snowcraft.example.ru:80:127.0.0.1'
           b=https://snowcraft.example.ru
           curl -s $r -o /dev/null -w '%{http_code} %{redirect_url}\n' http://snowcraft.example.ru/ | tee /dev/stderr | grep -q '301 https://snowcraft.example.ru/'
-          curl -sfk $r $b/ | grep -q '<title>SnowCraft'
+          curl -sfk $r $b/ | grep -q '<title>Снежная битва</title>'
           curl -sfk $r $b/config.json | grep -q '"snowcraft":"https://snowcraft.example.ru/"'
           curl -sIk $r "$b/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q 'https://example.ru https://www.example.ru'
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' $b/metrics)" = 404
@@ -404,7 +404,7 @@ jobs:
         run: |
           b=http://localhost:8090
           for i in $(seq 1 30); do curl -sf $b/health && break; sleep 2; done; echo
-          curl -sf $b/ | grep -q '<title>SnowCraft'
+          curl -sf $b/ | grep -q '<title>Снежная битва</title>'
           curl -sf $b/config.json > config.json; cat config.json; echo; grep -q '"snowcraft":"http://localhost:8090/"' config.json
           curl -sI "$b/?site=main&embed=1" | grep -i 'frame-ancestors' > csp.txt; cat csp.txt; grep -q 'http://localhost:8091' csp.txt
           curl -s -w ' HTTP %{http_code}' http://localhost:8091/ > embed-test.txt; tail -c 300 embed-test.txt; echo
