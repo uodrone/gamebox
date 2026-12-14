@@ -34,13 +34,25 @@ export class NickScoresClient {
     private readonly game: string,
   ) {}
 
-  /** Сохранить соло-прогон под ником: сервер повторяет партию и записывает лучший результат ника. */
-  submit(nick: string, run: SoloRun): Promise<NickScoreResult> {
+  /**
+   * Сохранить соло-прогон под ником: сервер повторяет партию и записывает лучший результат ника.
+   * Отправляется с гостевым токеном браузера: ник закрепляется за браузером, который первым записал под ним результат.
+   */
+  async submit(nick: string, run: SoloRun): Promise<NickScoreResult> {
     const body = {
       nick,
       run: { game: run.game, seed: run.seed, endTick: run.endTick, log: run.log, score: run.score, version: run.version },
     };
-    return this.api.request<NickScoreResult>('POST', '/api/v1/nick-scores', body, { auth: false });
+    await this.api.ensureGuest();
+    try {
+      return await this.api.request<NickScoreResult>('POST', '/api/v1/nick-scores', body);
+    } catch (err) {
+      if ((err as { status?: number }).status !== 401) throw err;
+      // сервер не принял токен (например, сменился секрет): продлеваем гостя и отправляем ещё раз
+      this.api.player = null;
+      await this.api.ensureGuest();
+      return this.api.request<NickScoreResult>('POST', '/api/v1/nick-scores', body);
+    }
   }
 
   board(limit = 10): Promise<NickBoard> {

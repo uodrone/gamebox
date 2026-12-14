@@ -1,6 +1,7 @@
 using GameBox.Server.Features.NickScores.Dtos;
 using GameBox.Server.Features.NickScores.Services;
 using GameBox.Server.Shared.Web;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -12,12 +13,18 @@ namespace GameBox.Server.Features.NickScores.Controllers;
 [Produces("application/json")]
 public sealed class NickScoresController(INickScoreService scores) : ControllerBase
 {
-    /// <summary>Сохранить соло-результат под ником: сервер повторяет партию и записывает лучший результат ника.</summary>
+    /// <summary>
+    /// Сохранить соло-результат под ником: сервер повторяет партию и записывает лучший результат ника.
+    /// Нужен гостевой токен: ник закрепляется за гостем (браузером), который первым записал под ним результат;
+    /// под чужим ником результат не сохраняется (reason = nick_taken).
+    /// </summary>
     [HttpPost]
+    [Authorize]
     [EnableRateLimiting(RateLimits.Results)]
     [RequestSizeLimit(4 * 1024 * 1024)]
     [ProducesResponseType<NickScoreResultDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public Task<NickScoreResultDto> Submit(NickScoreRequest request, CancellationToken ct) => scores.SubmitAsync(request, ct);

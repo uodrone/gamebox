@@ -219,14 +219,24 @@ jobs:
           import json, urllib.request
           vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json'))['vectors']
           v = next(x for x in vectors if x['name'] == 'solo-finished-lost')
-          def post(nick, score):
+          def guest():
+              req = urllib.request.Request('http://127.0.0.1:8080/api/v1/guest-sessions', b'{}', {'content-type': 'application/json'})
+              return json.loads(urllib.request.urlopen(req).read())['token']
+          browser = guest()
+          def post(nick, score, token=browser):
               body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
-              req = urllib.request.Request('http://127.0.0.1:8080/api/v1/nick-scores', json.dumps(body).encode(), {'content-type': 'application/json'})
+              headers = {'content-type': 'application/json'}
+              if token: headers['authorization'] = 'Bearer ' + token
+              req = urllib.request.Request('http://127.0.0.1:8080/api/v1/nick-scores', json.dumps(body).encode(), headers)
               try:
                   with urllib.request.urlopen(req) as r: return r.status, json.loads(r.read())
               except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
           status, r = post('Снеговик CI', v['final']['score'])
           print(status, r); assert status == 200 and r['stored'] and r['rank'] == 1
+          status, r = post('Снеговик CI', v['final']['score'], token=guest())
+          print(status, r); assert status == 200 and not r['stored'] and r['reason'] == 'nick_taken'
+          status, r = post('Аноним CI', v['final']['score'], token=None)
+          print(status, r); assert status == 401
           status, r = post('Читер CI', 9999)
           print(status, r); assert status == 200 and not r['accepted']
           status, r = post('xyй', v['final']['score'])
@@ -337,7 +347,8 @@ jobs:
           curl -sIk $r "$b/?site=main&embed=1" | grep -i 'frame-ancestors' | tee /dev/stderr | grep -q 'https://example.ru https://www.example.ru'
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' $b/metrics)" = 404
           test "$(curl -sk $r -o /dev/null -w '%{http_code}' -X PUT -H 'X-Admin-Token: ci-admin-token' $b/api/v1/nick-scores/snowcraft/hidden/x)" = 404
-          curl -sfk $r -X POST -H 'content-type: application/json' --data-binary @- $b/api/v1/nick-scores > /tmp/score.json <<<"$(python3 -c "
+          browser=$(curl -sfk $r -X POST -H 'content-type: application/json' -d '{}' $b/api/v1/guest-sessions | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          curl -sfk $r -X POST -H 'content-type: application/json' -H "authorization: Bearer $browser" --data-binary @- $b/api/v1/nick-scores > /tmp/score.json <<<"$(python3 -c "
           import json; v = next(x for x in json.load(open('shared/test-vectors/snowcraft/vectors.json'))['vectors'] if x['name'] == 'solo-finished-lost')
           print(json.dumps({'nick': 'Linux CI', 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': v['final']['score'], 'version': 2}}))")"
           cat /tmp/score.json; grep -q '"stored":true' /tmp/score.json
@@ -407,9 +418,12 @@ jobs:
           import json, urllib.request, urllib.error
           vectors = json.load(open('shared/test-vectors/snowcraft/vectors.json', encoding='utf-8'))['vectors']
           v = next(x for x in vectors if x['name'] == 'solo-finished-lost')
+          guest = urllib.request.Request('http://localhost:8090/api/v1/guest-sessions', b'{}', {'content-type': 'application/json'})
+          browser = json.loads(urllib.request.urlopen(guest).read())['token']
           def post(nick, score):
               body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
-              req = urllib.request.Request('http://localhost:8090/api/v1/nick-scores', json.dumps(body).encode(), {'content-type': 'application/json'})
+              headers = {'content-type': 'application/json', 'authorization': 'Bearer ' + browser}
+              req = urllib.request.Request('http://localhost:8090/api/v1/nick-scores', json.dumps(body).encode(), headers)
               try:
                   with urllib.request.urlopen(req) as r: return r.status, json.loads(r.read())
               except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')

@@ -3,6 +3,7 @@ using GameBox.Server.Features.NickScores.Dtos;
 using GameBox.Server.Features.NickScores.Services;
 using GameBox.Server.Shared.Errors;
 using GameBox.Server.Shared.Replay;
+using GameBox.Server.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GameBox.Server.Tests;
@@ -22,9 +23,13 @@ public abstract class NickScoreContractTests
 
     protected abstract PersistenceHarness Harness { get; }
 
-    private Task<NickScoreResultDto> SubmitAsync(string nick, int score) =>
+    /// <summary>Гость-браузер по умолчанию: все результаты теста — из одного браузера, если не указан другой.</summary>
+    private static readonly PlayerIdentity Browser = new("guest:browser-a", "Гость", IsGuest: true);
+    private static readonly PlayerIdentity OtherBrowser = new("guest:browser-b", "Гость", IsGuest: true);
+
+    private Task<NickScoreResultDto> SubmitAsync(string nick, int score, PlayerIdentity? player = null) =>
         Harness.RunAsync(sp => sp.GetRequiredService<INickScoreService>()
-            .SubmitAsync(new NickScoreRequest(nick, new SoloRun(Game, 7, 1000, [], score, 1)), default));
+            .SubmitAsync(new NickScoreRequest(nick, new SoloRun(Game, 7, 1000, [], score, 1)), default), player ?? Browser);
 
     private Task<NickBoardDto> BoardAsync() =>
         Harness.RunAsync(sp => sp.GetRequiredService<INickScoreService>().GetBoardAsync(Game, 100, default));
@@ -53,6 +58,41 @@ public abstract class NickScoreContractTests
         var board = await BoardAsync();
         Assert.Equal(1, board.Total);
         Assert.Equal(70, board.Top.Single().Value);
+    }
+
+    [SkippableFact]
+    public async Task Ник_закреплён_за_браузером_который_первым_записал_результат()
+    {
+        var mine = await SubmitAsync("Снегурочка", 40);
+        Assert.True(mine.Stored);
+
+        // другой браузер с тем же ником (в любом регистре) не может ни улучшить рекорд, ни перехватить ник
+        var foreign = await SubmitAsync("СНЕГУРОЧКА", 90, OtherBrowser);
+        Assert.True(foreign.Accepted);
+        Assert.False(foreign.Stored);
+        Assert.Equal(NickScoreService.NickTaken, foreign.Reason);
+
+        var board = await BoardAsync();
+        Assert.Equal(40, board.Top.Single().Value);
+
+        // владелец продолжает улучшать свой рекорд
+        var better = await SubmitAsync("Снегурочка", 60);
+        Assert.True(better.Improved);
+        Assert.Equal(60, better.Best);
+    }
+
+    [SkippableFact]
+    public async Task Администратор_освобождает_ник_скрыв_и_вернув_его()
+    {
+        Assert.True((await SubmitAsync("Потерянный", 10)).Stored);
+        await HideAsync("Потерянный");
+        await RestoreAsync("Потерянный");
+
+        // после возврата ник ничей: его закрепляет первый записавший, рекорд сохраняется
+        var claimed = await SubmitAsync("Потерянный", 20, OtherBrowser);
+        Assert.True(claimed.Stored);
+        Assert.Equal(20, claimed.Best);
+        Assert.Equal(NickScoreService.NickTaken, (await SubmitAsync("Потерянный", 30)).Reason);
     }
 
     [SkippableFact]

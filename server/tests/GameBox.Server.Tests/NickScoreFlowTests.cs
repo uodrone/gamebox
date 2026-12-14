@@ -13,6 +13,9 @@ public sealed class NickScoreFlowTests(NickScoreFlowTests.Factory factory) : ICl
 {
     public const string AdminToken = "admin-test-token-0123456789";
 
+    // Лимит POST /api/v1/nick-scores — 10 в минуту с IP (RateLimits.Results), а у тестового сервера один IP:
+    // все тесты класса вместе отправляют ровно 10 результатов. Новый тест с отправкой — в отдельную фабрику.
+
     /// <summary>Сервер отдельной версии: рекорды по нику включены, без Identity.</summary>
     public sealed class Factory : WebApplicationFactory<Program>
     {
@@ -45,6 +48,15 @@ public sealed class NickScoreFlowTests(NickScoreFlowTests.Factory factory) : ICl
         };
     }
 
+    /// <summary>Клиент «браузера»: свой гостевой токен, как у страницы игры.</summary>
+    private async Task<HttpClient> BrowserAsync()
+    {
+        var http = factory.CreateClient();
+        var guest = await (await http.PostAsJsonAsync("/api/v1/guest-sessions", new { nick = (string?)null })).Content.ReadFromJsonAsync<JsonElement>();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", guest.GetProperty("token").GetString());
+        return http;
+    }
+
     private static HttpRequestMessage Admin(HttpMethod method, string url, string? token = AdminToken)
     {
         var req = new HttpRequestMessage(method, url);
@@ -55,7 +67,7 @@ public sealed class NickScoreFlowTests(NickScoreFlowTests.Factory factory) : ICl
     [Fact]
     public async Task Подтверждённый_результат_попадает_в_таблицу_а_подделанный_нет()
     {
-        var http = factory.CreateClient();
+        var http = await BrowserAsync();
         var nick = $"Игрок {Random.Shared.Next(100000, 999999)}";
 
         var res = await http.PostAsJsonAsync("/api/v1/nick-scores", Body(nick));
@@ -84,14 +96,33 @@ public sealed class NickScoreFlowTests(NickScoreFlowTests.Factory factory) : ICl
     [InlineData("<b>", HttpStatusCode.BadRequest)]
     public async Task Недопустимый_ник_отклоняется(string nick, HttpStatusCode expected)
     {
-        var res = await factory.CreateClient().PostAsJsonAsync("/api/v1/nick-scores", Body(nick));
+        var res = await (await BrowserAsync()).PostAsJsonAsync("/api/v1/nick-scores", Body(nick));
         Assert.Equal(expected, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Без_гостевого_токена_результат_не_принимается()
+    {
+        var res = await factory.CreateClient().PostAsJsonAsync("/api/v1/nick-scores", Body("Аноним"));
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ник_другого_браузера_занят()
+    {
+        var nick = $"Хозяин{Random.Shared.Next(100000, 999999)}";
+        var owner = await (await (await BrowserAsync()).PostAsJsonAsync("/api/v1/nick-scores", Body(nick))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(owner.GetProperty("stored").GetBoolean());
+
+        var stranger = await (await (await BrowserAsync()).PostAsJsonAsync("/api/v1/nick-scores", Body(nick))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(stranger.GetProperty("stored").GetBoolean());
+        Assert.Equal("nick_taken", stranger.GetProperty("reason").GetString());
     }
 
     [Fact]
     public async Task Администратор_скрывает_и_возвращает_ник()
     {
-        var http = factory.CreateClient();
+        var http = await BrowserAsync();
         var nick = $"Спорный{Random.Shared.Next(100000, 999999)}";
         var url = $"/api/v1/nick-scores/snowcraft/hidden/{Uri.EscapeDataString(nick)}";
 

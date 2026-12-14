@@ -13,6 +13,7 @@ public sealed class NickScoreConfiguration : IEntityTypeConfiguration<NickScore>
         builder.Property(e => e.Season).HasMaxLength(32);
         builder.Property(e => e.NickKey).HasMaxLength(64);
         builder.Property(e => e.Nick).HasMaxLength(64);
+        builder.Property(e => e.OwnerId).HasMaxLength(128);
         // один рекорд на ник в игре и сезоне; гонку двух первых результатов одного ника решает этот индекс (409)
         builder.HasIndex(e => new { e.Game, e.Season, e.NickKey }).IsUnique().HasDatabaseName("ux_nick_scores_nick");
         // порядок таблицы: значение по убыванию, затем кто раньше

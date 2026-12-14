@@ -154,6 +154,11 @@ namespace GameBox.Server.Shared.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("nick_key");
 
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_id");
+
                     b.Property<int>("Round")
                         .HasColumnType("integer")
                         .HasColumnName("round");

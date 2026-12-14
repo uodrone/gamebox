@@ -25,6 +25,7 @@ class StandaloneText {
       ? `Новый рекорд для «${r.nick}»: ${r.score}! ${r.rank}-е место в таблице.`
       : `Результат ${r.score} подтверждён. Рекорд «${r.nick}» — ${r.best}${r.rank ? ` (${r.rank}-е место)` : ''}.`;
   static readonly blocked = 'Этот ник недоступен. Выберите другой.';
+  static readonly taken = 'Этот ник уже занят другим игроком. Выберите другой.';
   static readonly rejected = 'Сервер не подтвердил результат партии, поэтому он не сохранён.';
   static readonly badNick = 'Такой ник нельзя использовать. Выберите другой.';
   static readonly nickLocked = 'Ник в дуэли не меняется: вернитесь в меню, смените ник и начните новую дуэль.';
@@ -231,11 +232,12 @@ export class StandalonePage {
     this.el.resultText.textContent = StandaloneText.saving;
     try {
       const r = await this.scores.submit(nick, run);
+      this.rememberGuest();
       if (!r.accepted) {
         this.pendingRun = null;
         this.showResult(StandaloneText.rejected, false);
       } else if (!r.stored) {
-        this.el.resultText.textContent = StandaloneText.blocked;
+        this.el.resultText.textContent = r.reason === 'nick_taken' ? StandaloneText.taken : StandaloneText.blocked;
         this.el.saveNick.focus();
       } else {
         this.pendingRun = null;

@@ -18,6 +18,7 @@ public sealed class NickScoreService(
     GameCatalog catalog,
     NickFilter nicks,
     IUnitOfWork unitOfWork,
+    ICurrentPlayer currentPlayer,
     IOptions<GameBoxOptions> options,
     TimeProvider time,
     ILogger<NickScoreService> logger) : INickScoreService
@@ -26,6 +27,8 @@ public sealed class NickScoreService(
     public const int MaxLimit = 100;
     public const string BadNick = "bad_nick";
     public const string NickBlocked = "nick_blocked";
+    /// <summary>Ник закреплён за другим браузером.</summary>
+    public const string NickTaken = "nick_taken";
 
     private string Season => options.Value.Season;
 
@@ -42,18 +45,24 @@ public sealed class NickScoreService(
 
         var key = NickFilter.Key(nick);
         var now = time.GetUtcNow();
+        var owner = currentPlayer.Required.PlayerId;
         var entry = await scores.GetForUpdateAsync(run.Game, Season, key, ct);
         if (entry is { Hidden: true }) return new NickScoreResultDto(true, false, false, nick, verdict.Score, verdict.Round, null, null, NickBlocked);
+        if (entry is not null && !entry.IsAvailableTo(owner))
+        {
+            return new NickScoreResultDto(true, false, false, nick, verdict.Score, verdict.Round, null, null, NickTaken);
+        }
 
         bool improved;
         if (entry is null)
         {
-            entry = new NickScore(Guid.CreateVersion7(), run.Game, Season, key, nick, verdict.Score, verdict.Round, now);
+            entry = new NickScore(Guid.CreateVersion7(), run.Game, Season, key, nick, owner, verdict.Score, verdict.Round, now);
             scores.Add(entry);
             improved = verdict.Score > 0;
         }
         else
         {
+            entry.ClaimBy(owner);
             improved = entry.TryImprove(nick, verdict.Score, verdict.Round, now);
         }
         await unitOfWork.SaveChangesAsync(ct);
