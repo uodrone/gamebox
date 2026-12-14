@@ -18,7 +18,7 @@ const MAX_PX = 1800;
 const MAX_STEPS_PER_FRAME = 6;
 
 export class SnowCraftGame {
-  static SIM_VERSION = 2;
+  static SIM_VERSION = 3;
 
   constructor(host, options = {}) {
     this.host = host;

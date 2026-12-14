@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SnowCraft — снежная битва</title>
+<title>Снежная битва</title>
 <link rel="stylesheet" href="/assets/platform.css">
 <link rel="stylesheet" href="/assets/standalone.css">
 </head>
-<body class="game-page">
+<body class="game-page standalone">
 <main id="app" class="app">
   <header class="game-head">
-    <h1>SnowCraft</h1>
+    <h1>Снежная битва</h1>
+    <p class="lead">Перетащите мальчика, наберите силу броска и отпустите кнопку.</p>
     <label class="nick-field">
       <span>Ваш ник</span>
       <input id="nick" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="для таблицы и дуэлей">
@@ -18,19 +19,27 @@
   </header>
 
   <section id="menu" class="menu" aria-label="Выбор режима">
-    <p class="lead">Снежная битва: перетащите своего мальчика, наберите силу броска и отпустите кнопку.</p>
     <div class="modes">
       <button id="btn-solo" class="mode" type="button">
-        <strong>С компьютером</strong>
-        <span>20 раундов, соперников всё больше</span>
+        <img class="mode-icon" src="/assets/standalone/mode-solo.png" alt="">
+        <span class="mode-text">
+          <strong>С компьютером</strong>
+          <span>10 раундов,<br>соперников всё больше</span>
+        </span>
       </button>
       <button id="btn-friend" class="mode" type="button">
-        <strong>Пригласить друга</strong>
-        <span>Дуэль 3 на 3 по ссылке</span>
+        <img class="mode-icon" src="/assets/standalone/mode-friend.png" alt="">
+        <span class="mode-text">
+          <strong>Пригласить друга</strong>
+          <span>Дуэль 3 на 3 по ссылке</span>
+        </span>
       </button>
       <button id="btn-quick" class="mode" type="button">
-        <strong>Быстрая игра</strong>
-        <span>Случайный соперник</span>
+        <img class="mode-icon" src="/assets/standalone/mode-quick.png" alt="">
+        <span class="mode-text">
+          <strong>Быстрая игра</strong>
+          <span>Случайный соперник</span>
+        </span>
       </button>
     </div>
     <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -41,7 +50,10 @@
 
   <section id="stage" class="stage" hidden>
     <div class="stage-bar">
-      <button id="btn-back" class="link" type="button">← Меню</button>
+      <button id="btn-back" class="back-link" type="button">
+        <svg class="back-link-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Назад к выбору режима
+      </button>
       <div id="invite" class="invite" hidden>
         <input id="invite-url" type="text" readonly aria-label="Ссылка-приглашение">
         <button id="btn-copy" type="button">Копировать</button>

@@ -7,12 +7,12 @@ namespace GameBox.Games.SnowCraft.Module;
 public sealed class SnowCraftModule : IGameModule
 {
     /// <summary>Версия симуляции: должна совпадать с SnowCraftGame.SIM_VERSION на клиенте.</summary>
-    public const int SimVersion = 2;
+    public const int SimVersion = 3;
 
     /// <summary>Предел длины лога ввода при проверке (защита от перегрузки).</summary>
     public const int MaxLogEntries = 250_000;
 
-    /// <summary>Предел длины прогона: 20 раундов по ~10 минут.</summary>
+    /// <summary>Предел длины прогона с запасом: 10 раундов соло-игры укладываются в него многократно.</summary>
     public const int MaxReplayTicks = 60 * 60 * 200;
 
     public GameModuleInfo Info { get; } = new(

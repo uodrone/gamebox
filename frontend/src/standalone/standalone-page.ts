@@ -298,6 +298,7 @@ export class StandalonePage {
     this.unmount();
     this.el.menu.hidden = true;
     this.el.stage.hidden = false;
+    this.el.app.classList.add('is-playing');
     this.el.leaderboard.hidden = true;
     this.showResult('', false);
     this.current = create();
@@ -315,6 +316,7 @@ export class StandalonePage {
     this.pendingRun = null;
     this.el.stage.hidden = true;
     this.el.menu.hidden = false;
+    this.el.app.classList.remove('is-playing');
     this.el.invite.hidden = true;
     this.el.leaderboard.hidden = false;
     void this.board.refresh();

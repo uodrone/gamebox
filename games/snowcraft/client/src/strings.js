@@ -2,7 +2,7 @@
 import { FINAL_ROUND } from './config.js';
 
 export class GameText {
-  static title = 'SnowCraft';
+  static title = 'Снежная битва';
   static round = 'Раунд';
   static score = 'Очки';
   static foes = 'Соперники';
@@ -20,7 +20,7 @@ export class GameText {
   static pauseBtn = 'Пауза';
   static soundOn = 'Звук включён';
   static soundOff = 'Звук выключен';
-  static canvasLabel = 'Игровое поле SnowCraft';
+  static canvasLabel = 'Игровое поле «Снежная битва»';
   static greetingBefore = 'С наступающим Новым годом!';
   static greetingAfter = 'С Новым годом!';
   static revenge = 'Реванш уже ждёт!';

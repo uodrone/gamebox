@@ -69,6 +69,8 @@ class StandaloneBuild {
     await build({ ...common, entryPoints: ['src/standalone/standalone-page.ts'], outfile: `${out}/assets/standalone-page.js` });
     copyFileSync('public/assets/platform.css', `${out}/assets/platform.css`);
     copyFileSync('standalone/standalone.css', `${out}/assets/standalone.css`);
+    mkdirSync(`${out}/assets/standalone`, { recursive: true });
+    for (const img of readdirSync('standalone/img')) copyFileSync(`standalone/img/${img}`, `${out}/assets/standalone/${img}`);
     copyFileSync('standalone/index.html', `${out}/index.html`);
     copyFileSync('standalone/index.html', `${out}/games/snowcraft/index.html`);
     const game = `${FrontendBuild.GAME_DIST}/snowcraft-platform.min.js`;

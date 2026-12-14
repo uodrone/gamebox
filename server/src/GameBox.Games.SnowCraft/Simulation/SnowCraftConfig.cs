@@ -21,7 +21,7 @@ public sealed class SnowCraftConfig
     public const int PlayerBoys = 3;
     public const int PlayerHitsToFall = 2;
     public const int EnemyHitsToFall = 3;
-    public const int FinalRound = 20;
+    public const int FinalRound = 10;
     public const int EnemyBase = 2;
 
     public const int ScoreEnemyDown = 10;

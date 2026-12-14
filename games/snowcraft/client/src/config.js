@@ -19,7 +19,7 @@ export const RANGE_PER_POWER = 2;      // дальность в шагах = с�
 export const PLAYER_BOYS = 3;
 export const PLAYER_HITS_TO_FALL = 2;  // мальчик игрока выбывает со 2-го попадания
 export const ENEMY_HITS_TO_FALL = 3;   // мальчик компьютера — с 3-го
-export const FINAL_ROUND = 20;
+export const FINAL_ROUND = 10;
 export const ENEMY_BASE = 2;           // в раунде N у компьютера 2 + N мальчиков
 
 export const SCORE_ENEMY_DOWN = 10;

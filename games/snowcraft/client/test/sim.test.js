@@ -114,13 +114,14 @@ describe('раунды и поле', () => {
       for (const p of g.player) expect(g.blockedForBody(p.x, p.y)).toBe(false);
     }
   });
-  it('победа в раунде 20 означает победу в игре, в раунде 19 — переход дальше', () => {
-    const g = SimFixture.newRound(1, 19);
+  it('соло-игра — 10 раундов: победа в последнем означает победу в игре, в предпоследнем — переход дальше', () => {
+    expect(C.FINAL_ROUND).toBe(10);
+    const g = SimFixture.newRound(1, C.FINAL_ROUND - 1);
     g.enemies.forEach((e) => { e.state = 'dead'; });
     g.step();
     expect(g.phase).toBe('roundWon');
     g.advanceRound();
-    expect(g.round).toBe(20);
+    expect(g.round).toBe(C.FINAL_ROUND);
     expect(g.phase).toBe('playing');
     g.enemies.forEach((e) => { e.state = 'dead'; });
     g.step();

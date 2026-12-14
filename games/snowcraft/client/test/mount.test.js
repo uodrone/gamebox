@@ -81,7 +81,7 @@ describe('подключение к странице', () => {
     const host = document.getElementById('g');
     expect(host.shadowRoot).toBeTruthy();
     expect(host.shadowRoot.querySelector('.screen').hidden).toBe(false);
-    expect(host.shadowRoot.querySelector('h1').textContent).toBe('SnowCraft');
+    expect(host.shadowRoot.querySelector('h1').textContent).toBe('Снежная битва');
   });
 
   it('мышь: игрок берёт мальчика, тянет, отпускает — снежок летит; игра не падает', async () => {

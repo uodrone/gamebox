@@ -18,7 +18,7 @@ class VectorFile {
   static write(path) {
     const vectors = VectorFile.CASES.map((c) => VectorRecorder.record(c));
     mkdirSync(new URL('.', path), { recursive: true });
-    writeFileSync(path, `${JSON.stringify({ version: 2, generator: 'snowcraft-client sim.js', vectors })}\n`);
+    writeFileSync(path, `${JSON.stringify({ version: 3, generator: 'snowcraft-client sim.js', vectors })}\n`);
     for (const v of vectors) {
       console.log(`${v.name.padEnd(16)} ticks=${v.final.tick} inputs=${v.log.length} phase=${v.final.phase} score=${v.final.score} hash=${v.final.hash}`);
     }

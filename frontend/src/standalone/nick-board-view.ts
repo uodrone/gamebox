@@ -2,6 +2,8 @@
 import type { NickBoard, NickBoardRow, NickScoresClient } from './nick-scores-client';
 
 export class NickBoardView {
+  static readonly ICON = '/assets/standalone/mode-records.png';
+
   private loading = 0;
   private highlight: string | null = null;
 
@@ -9,9 +11,16 @@ export class NickBoardView {
     private readonly root: HTMLElement,
     private readonly client: NickScoresClient,
   ) {
+    const icon = document.createElement('img');
+    icon.className = 'lb-icon';
+    icon.src = NickBoardView.ICON;
+    icon.alt = '';
     const body = document.createElement('div');
     body.className = 'lb-body';
-    this.root.replaceChildren(NickBoardView.text('h2', 'lb-title', 'Рекорды'), body);
+    const main = document.createElement('div');
+    main.className = 'lb-main';
+    main.append(NickBoardView.text('h2', 'lb-title', 'Рекорды'), body);
+    this.root.replaceChildren(icon, main);
   }
 
   /** Подсветить ник (свой последний сохранённый результат). */
@@ -36,7 +45,7 @@ export class NickBoardView {
   private render(data: NickBoard): void {
     const body = this.part('.lb-body');
     if (!data.top.length) {
-      body.replaceChildren(NickBoardView.text('p', 'lb-empty', 'Здесь пока никого нет. Сыграйте с компьютером и станьте первым!'));
+      body.replaceChildren(NickBoardView.text('p', 'lb-empty', 'Таблица сейчас пуста'));
       return;
     }
     const table = document.createElement('table');

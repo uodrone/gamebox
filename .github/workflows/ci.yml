@@ -224,7 +224,7 @@ jobs:
               return json.loads(urllib.request.urlopen(req).read())['token']
           browser = guest()
           def post(nick, score, token=browser):
-              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
+              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 3}}
               headers = {'content-type': 'application/json'}
               if token: headers['authorization'] = 'Bearer ' + token
               req = urllib.request.Request('http://127.0.0.1:8080/api/v1/nick-scores', json.dumps(body).encode(), headers)
@@ -350,7 +350,7 @@ jobs:
           browser=$(curl -sfk $r -X POST -H 'content-type: application/json' -d '{}' $b/api/v1/guest-sessions | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
           curl -sfk $r -X POST -H 'content-type: application/json' -H "authorization: Bearer $browser" --data-binary @- $b/api/v1/nick-scores > /tmp/score.json <<<"$(python3 -c "
           import json; v = next(x for x in json.load(open('shared/test-vectors/snowcraft/vectors.json'))['vectors'] if x['name'] == 'solo-finished-lost')
-          print(json.dumps({'nick': 'Linux CI', 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': v['final']['score'], 'version': 2}}))")"
+          print(json.dumps({'nick': 'Linux CI', 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': v['final']['score'], 'version': 3}}))")"
           cat /tmp/score.json; grep -q '"stored":true' /tmp/score.json
           # рекорд лежит в PostgreSQL и переживает перезапуск сервиса
           sudo -u postgres psql -d snowcraft -tAc "select nick from nick_scores" | grep -q 'Linux CI'
@@ -421,7 +421,7 @@ jobs:
           guest = urllib.request.Request('http://localhost:8090/api/v1/guest-sessions', b'{}', {'content-type': 'application/json'})
           browser = json.loads(urllib.request.urlopen(guest).read())['token']
           def post(nick, score):
-              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 2}}
+              body = {'nick': nick, 'run': {'game': 'snowcraft', 'seed': v['seed'], 'endTick': v['endTick'], 'log': v['log'], 'score': score, 'version': 3}}
               headers = {'content-type': 'application/json', 'authorization': 'Bearer ' + browser}
               req = urllib.request.Request('http://localhost:8090/api/v1/nick-scores', json.dumps(body).encode(), headers)
               try:
