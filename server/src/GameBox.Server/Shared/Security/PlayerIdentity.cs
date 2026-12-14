@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace GameBox.Server.Shared.Security;
 
-/// <summary>Игрок: стабильный id, ник, признак гостя.</summary>
+/// <summary>Игрок из токена: sub, тип (гость или аккаунт), ник.</summary>
 public sealed record PlayerIdentity(string PlayerId, string Nick, bool IsGuest)
 {
     public const string SubjectClaim = "sub";

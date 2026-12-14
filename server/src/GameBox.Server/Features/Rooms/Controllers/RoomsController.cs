@@ -1,4 +1,4 @@
-﻿using GameBox.Server.Features.Rooms.Dtos;
+using GameBox.Server.Features.Rooms.Dtos;
 using GameBox.Server.Features.Rooms.Services;
 using GameBox.Server.Shared.Web;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +9,7 @@ namespace GameBox.Server.Features.Rooms.Controllers;
 
 /// <summary>Комнаты для игры с другом по ссылке.</summary>
 [ApiController]
+[Authorize]
 [Route($"{ApiRoutes.V1}/rooms")]
 [Produces("application/json")]
 public sealed class RoomsController(IRoomService roomService) : ControllerBase
@@ -17,9 +18,10 @@ public sealed class RoomsController(IRoomService roomService) : ControllerBase
     [HttpPost]
     [ProducesResponseType<RoomTicketDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
-    public ActionResult<RoomTicketDto> Create([FromBody] CreateRoomRequest request)
+    public ActionResult<RoomTicketDto> Create(CreateRoomRequest request)
     {
         var ticket = roomService.Create(request);
         return CreatedAtAction(nameof(Get), new { code = ticket.Code }, ticket);
@@ -37,13 +39,8 @@ public sealed class RoomsController(IRoomService roomService) : ControllerBase
     [HttpPost("{code}/seats")]
     [EnableRateLimiting(RateLimits.Join)]
     [ProducesResponseType<RoomTicketDto>(StatusCodes.Status201Created)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public ActionResult<RoomTicketDto> TakeSeat(string code, [FromBody] TakeSeatRequest? request) =>
-        StatusCode(StatusCodes.Status201Created, roomService.TakeSeat(code, request?.Nick));
+    public ActionResult<RoomTicketDto> TakeSeat(string code) =>
+        StatusCode(StatusCodes.Status201Created, roomService.TakeSeat(code));
 }
-
-/// <summary>Занять место в комнате. Ник — в режиме без авторизации (по нему сервер узнаёт игрока).</summary>
-/// <param name="Nick">Ник игрока, 2–24 символа.</param>
-public sealed record TakeSeatRequest(string? Nick);

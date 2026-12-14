@@ -1,7 +1,7 @@
 using GameBox.Server.Features.NickScores;
 using System.Diagnostics;
 using GameBox.Observability;
-using GameBox.Server.Shared.Security;
+using GameBox.Server.Features.Auth;
 using GameBox.Server.Features.Games;
 using GameBox.Server.Features.Gateway;
 using GameBox.Server.Features.Matches;
@@ -33,18 +33,19 @@ if (args.Contains("--healthcheck"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddGameBoxObservability("gamebox", GameBoxMetrics.MeterName);
 
 builder.Services.AddOptions<GameBoxOptions>()
     .Bind(builder.Configuration.GetSection(GameBoxOptions.Section))
+    .Validate(o => o.TokenSecret.Length >= 32, "GameBox:TokenSecret: не меньше 32 символов")
     .ValidateOnStart();
-builder.AddGameBoxObservability("gamebox-server", GameBoxMetrics.MeterName);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<GameBoxMetrics>();
 
 // Домены
 builder.Services
     .AddGameBoxPersistence(builder.Configuration)
-    .AddOpenAccessFeature() // авторизация выключена: анонимные игроки, билеты комнат по-прежнему JWT
+    .AddAuthFeature()
     .AddGamesFeature()
     .AddRoomsFeature()
     .AddMatchmakingFeature()
@@ -84,6 +85,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServe
 var app = builder.Build();
 
 await DatabaseMigrator.MigrateAsync(app.Services, app.Logger);
+// метрики сервера игр публикуются с первой секунды (нулевые значения), а не после первого матча
+app.Services.GetRequiredService<GameBoxMetrics>().TrackRooms(app.Services.GetRequiredService<RoomRegistry>().Snapshot);
 
 app.UseForwardedHeaders();
 app.UseGameBoxObservability();
@@ -93,6 +96,8 @@ if (!string.IsNullOrEmpty(app.Configuration["GameBox:StaticRoot"])) app.UseMiddl
 app.UseMiddleware<EmbedPolicyMiddleware>();
 app.UseCors();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
 
 // Статика Frontend — только для локальной разработки: в продакшене её раздаёт VPS/CDN, а не туннель (ТЗ 6, 10).
@@ -118,6 +123,7 @@ app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "GameBox API v1"));
 app.MapControllers();
 app.MapGameBoxGateway();
 app.MapHealthChecks("/health");
+app.MapGameBoxMetrics();
 
 await app.RunAsync();
 return 0;

@@ -98,29 +98,25 @@
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` | `Development` включает тестовый вход аккаунтом, Swagger, подробные ошибки |
+| `ASPNETCORE_ENVIRONMENT` | `Production` | `Development` включает Swagger и подробные ошибки |
 | `ASPNETCORE_URLS` | `http://+:8080` | Адрес прослушивания |
 | `GameBox__TokenSecret` | — | Секрет HS256 (обязателен, ≥ 32 символов) |
 | `ConnectionStrings__GameBox` | пусто | PostgreSQL; пусто — данные в памяти |
 | `GameBox__AllowedOrigins__N` | пусто | Origin, которым разрешены API и WebSocket |
 | `GameBox__TrustedProxies__N` | пусто | IP прокси для `X-Forwarded-For` |
 | `GameBox__EmbedSites__<ключ>__N` | пусто | Сайты-встройщики по ключу (в разработке; в продакшене — Caddy) |
-| `GameBox__IdentityAuthority` | пусто | Issuer Identity; пусто — без аккаунтов |
-| `GameBox__IdentityInternalAddress` | пусто | Адрес Identity во внутренней сети для JWKS |
-| `GameBox__IdentityRequireHttps` | `true` | HTTPS для метаданных Identity |
-| `GameBox__IdentityClientId` | `gamebox-web` | Клиент платформы в Identity |
 | `GameBox__Audience` | `gamebox` | Аудитория токенов |
-| `GameBox__Season` | `s1` | Сезон таблиц лидеров |
+| `GameBox__Season` | `s1` | Сезон рекордов по нику |
 | `GameBox__GuestTokenMinutes` | `15` | Срок собственных гостевых токенов |
-| `GameBox__RoomTtlSeconds` | `600` | Сколько живёт комната-приглашение |
-| `GameBox__ReconnectGraceSeconds` | `30` | Grace-период переподключения |
+| `GameBox__GuestRenewDays` | `30` | Сколько дней после истечения гостевой токен годится для продления с тем же игроком (один браузер — один гость) |
+| `GameBox__RoomTtlSeconds` | `600` | Сколько живёт комната-приглашение, если соперник не пришёл |
+| `GameBox__ReconnectGraceSeconds` | `30` | Grace-период переподключения; столько же ждёт комната, если создатель закрыл вкладку до начала матча |
 | `GameBox__HeartbeatTimeoutSeconds` | `20` | Отключение без heartbeat |
 | `GameBox__QuickMatchWaitSeconds` | `15` | Ожидание в быстрой игре |
 | `GameBox__MaxRoomsPerPlayer` | `3` | Открытых комнат на игрока |
 | `GameBox__MaxConnectionsPerIp` | `16` | WebSocket-соединений с IP |
 | `GameBox__MaxMessageBytes` | `4096` | Размер сообщения клиента |
 | `GameBox__MaxMessagesPerSecond` | `90` | Частота сообщений клиента |
-| `GameBox__DevAccounts` | `false` | Тестовый вход по нику (только разработка) |
 | `GameBox__StaticRoot` | пусто | Раздавать статику Frontend (разработка) |
 | `GameBox__Frontend__Api`, `GameBox__Frontend__Games__<игра>` | пусто | `config.json` (разработка и отдельная версия) |
 | `GameBox__NickScores__Enabled` | `false` (`true` в образе отдельной версии) | Рекорды по нику: `/api/v1/nick-scores` |

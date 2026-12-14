@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace GameBox.Server.Shared.Security;
 
 /// <summary>
-/// Аутентификация по Bearer-токену игрока (JWT HS256, этап 2). На этапе 3 схема заменяется на JwtBearer с JWKS от Identity,
-/// контроллеры не меняются: они видят только <c>[Authorize]</c> и <see cref="ICurrentPlayer"/>.
+/// Аутентификация по Bearer-токену игрока (гостевой JWT HS256 собственной выдачи).
+/// Контроллеры видят только <c>[Authorize]</c> и <see cref="ICurrentPlayer"/>.
 /// </summary>
 public sealed class GameBoxAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions,

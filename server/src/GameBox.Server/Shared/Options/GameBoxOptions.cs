@@ -5,8 +5,11 @@ public sealed class GameBoxOptions
 {
     public const string Section = "GameBox";
 
-    /// <summary>Секрет подписи билетов комнат (HS256).</summary>
+    /// <summary>Секрет подписи гостевых токенов и билетов комнат (HS256), не короче 32 символов.</summary>
     public string TokenSecret { get; set; } = "";
+
+    /// <summary>Аудитория токенов игрока.</summary>
+    public string Audience { get; set; } = "gamebox";
 
     /// <summary>Разрешённые Origin для WebSocket и API (сайты-встройщики сюда не входят: игра живёт в iframe на домене платформы).</summary>
     public string[] AllowedOrigins { get; set; } = [];
@@ -29,9 +32,16 @@ public sealed class GameBoxOptions
     /// <summary>Дополнительные недопустимые слова в никах (к встроенному списку NickFilter).</summary>
     public string[] BlockedNickWords { get; set; } = [];
 
-    /// <summary>Рекорды по нику без аккаунтов (отдельная версия игры).</summary>
+    /// <summary>Рекорды по нику без аккаунтов.</summary>
     public NickScoresOptions NickScores { get; set; } = new();
 
+    public int GuestTokenMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// Сколько дней после истечения гостевой токен годится для продления с тем же player_id:
+    /// один браузер — один гость, пока он заходит хотя бы раз в этот срок.
+    /// </summary>
+    public int GuestRenewDays { get; set; } = 30;
     public int RoomTtlSeconds { get; set; } = 600;
     public int ReconnectGraceSeconds { get; set; } = 30;
     public int HeartbeatTimeoutSeconds { get; set; } = 20;

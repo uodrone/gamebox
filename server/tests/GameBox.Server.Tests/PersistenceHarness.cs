@@ -5,7 +5,6 @@ using GameBox.Server.Features.Matches.Services;
 using GameBox.Server.Shared.Observability;
 using GameBox.Server.Shared.Options;
 using GameBox.Server.Shared.Persistence;
-using GameBox.Server.Shared.Replay;
 using GameBox.Server.Shared.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace GameBox.Server.Tests;
 
 /// <summary>
-/// Контейнер зависимостей доменов таблиц и матчей поверх заданной базы (в памяти или PostgreSQL).
+/// Контейнер зависимостей доменов рекордов и матчей поверх заданной базы (в памяти или PostgreSQL).
 /// Каждый сценарий выполняется в своём scope — как HTTP-запрос или запись матча в фоне.
 /// </summary>
 public sealed class PersistenceHarness : IAsyncDisposable
@@ -37,7 +36,6 @@ public sealed class PersistenceHarness : IAsyncDisposable
         services.AddScoped<IMatchService, MatchService>();
         services.AddMetrics();
         services.AddSingleton<GameBoxMetrics>();
-        services.AddScoped<ISoloReplayVerifier, SoloReplayVerifier>();
         services.AddSingleton<NickFilter>();
         services.AddNickScoresFeature();
         configure?.Invoke(services);

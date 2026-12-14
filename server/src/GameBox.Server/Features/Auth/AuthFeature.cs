@@ -8,9 +8,10 @@ using GameBox.Server.Shared.Security;
 
 namespace GameBox.Server.Features.Auth;
 
+/// <summary>Гостевой вход: токен HS256 собственной выдачи, один гость на браузер.</summary>
 public static class AuthFeature
 {
-    public static IServiceCollection AddAuthFeature(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddAuthFeature(this IServiceCollection services)
     {
         services.AddSingleton<JwtSigner>();
         services.AddSingleton(sp => new NickFilter(sp.GetRequiredService<IOptions<GameBoxOptions>>().Value.BlockedNickWords));
@@ -18,9 +19,8 @@ public static class AuthFeature
         services.AddScoped<ICurrentPlayer, CurrentPlayer>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton<IValidator<GuestLoginRequest>, GuestLoginRequestValidator>();
-        services.AddSingleton<IValidator<DevLoginRequest>, DevLoginRequestValidator>();
-        services.AddPlayerAuthentication(configuration);
-        services.AddAuthorization(o => o.AddServicePolicies(!string.IsNullOrEmpty(configuration["GameBox:IdentityAuthority"])));
+        services.AddPlayerAuthentication();
+        services.AddAuthorization();
         return services;
     }
 }

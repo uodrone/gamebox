@@ -43,11 +43,10 @@ jobs:
           dotnet tool restore
           dotnet restore GameBox.slnx
           dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Server -s src/GameBox.Server
-          dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/GameBox.Identity -s src/GameBox.Identity
       - run: dotnet test server/GameBox.slnx -c Release --logger "console;verbosity=normal"
       - name: Тесты PostgreSQL действительно выполнялись
         run: |
-          dotnet test server/GameBox.slnx -c Release --no-build --filter "FullyQualifiedName~PostgresLeaderboardTests" --logger "trx;LogFileName=pg.trx"
+          dotnet test server/GameBox.slnx -c Release --no-build --filter "FullyQualifiedName~PostgresNickScoreTests" --logger "trx;LogFileName=pg.trx"
           grep -q 'outcome="Passed"' server/tests/GameBox.Server.Tests/TestResults/pg.trx
           ! grep -q 'outcome="NotExecuted"' server/tests/GameBox.Server.Tests/TestResults/pg.trx
 

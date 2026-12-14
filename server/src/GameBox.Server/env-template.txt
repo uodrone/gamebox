@@ -1,7 +1,7 @@
 # Переменные окружения GameBoxServer (сервер игр). Справочный шаблон: .NET сам .env не читает.
 #
 # Где задаются:
-#   - в Docker — compose-файлом (deploy/standalone/compose.yml), значения секретов — из .env рядом с ним;
+#   - в Docker — compose-файлом (deploy/internal/compose.yml, deploy/dev/compose.yml), значения секретов — из .env рядом с ним;
 #   - без Docker — переменными окружения процесса или appsettings.*.json (в разработке уже заполнен appsettings.Development.json):
 #       bash:        set -a; . ./.env; set +a; dotnet run
 #       PowerShell:  Get-Content .env | Where-Object { $_ -match '^[A-Za-z_]+=' } | ForEach-Object { $k,$v = $_ -split '=',2; Set-Item "env:$k" $v }; dotnet run
@@ -16,10 +16,10 @@ ASPNETCORE_ENVIRONMENT=Production
 ASPNETCORE_URLS=http://+:8080
 
 # ---------------------------------------------------------------- обязательное
-# Секрет подписи билетов комнат (HS256), не короче 32 символов.
+# Секрет подписи гостевых токенов и билетов комнат (HS256), не короче 32 символов.
 GameBox__TokenSecret=
 # PostgreSQL 15. Пусто — рекорды по нику и матчи в памяти до перезапуска (только для разработки).
-ConnectionStrings__GameBox=Host=postgres;Database=snowcraft;Username=snowcraft;Password=
+ConnectionStrings__GameBox=Host=postgres;Database=gamebox;Username=gamebox;Password=
 
 # ---------------------------------------------------------------- доступ с сайтов
 # Origin страниц, которым разрешены API и WebSocket: платформа и домен каждой игры.
@@ -32,6 +32,8 @@ GameBox__EmbedSites__demo__0=
 
 # ---------------------------------------------------------------- игра и лимиты (значения по умолчанию разумны)
 GameBox__Season=s1
+GameBox__GuestTokenMinutes=15
+GameBox__GuestRenewDays=30
 GameBox__RoomTtlSeconds=600
 GameBox__ReconnectGraceSeconds=30
 GameBox__HeartbeatTimeoutSeconds=20

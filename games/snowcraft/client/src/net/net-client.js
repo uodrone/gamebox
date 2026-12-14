@@ -74,7 +74,7 @@ export class NetClient {
       return;
     }
     // 4xx-подобные причины закрытия от сервера не лечатся переподключением
-    if (['replaced', 'room_closed', 'rate_limited', 'message_too_big', 'protocol_outdated'].includes(e.reason)) {
+    if (['replaced', 'room_closed', 'owner_left', 'rate_limited', 'message_too_big', 'protocol_outdated'].includes(e.reason)) {
       this.finished = true;
       this.emit('gone', { code: e.reason });
       return;

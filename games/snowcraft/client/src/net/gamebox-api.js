@@ -1,4 +1,4 @@
-﻿// HTTP API платформы GameBox: гостевой вход, комнаты по ссылке, быстрая игра, проверка соло-результата.
+// HTTP API платформы GameBox: гостевой вход, комнаты по ссылке, быстрая игра, проверка соло-результата.
 // Токен живёт только в памяти страницы: сторонние куки в iframe блокируются, хранилища не используем (ТЗ 5).
 
 import { GameBoxApiError } from './gamebox-api-error.js';
@@ -39,7 +39,10 @@ export class GameBoxApi {
     return data;
   }
 
-  /** Гостевой вход: токен выдаётся сразу, без регистрации. */
+  /**
+   * Гостевой вход: токен выдаётся сразу, без регистрации. Прежний токен (даже истёкший) отправляется серверу —
+   * он продлевает гостя с тем же player_id, поэтому смена ника и продление не создают нового игрока.
+   */
   async ensureGuest() {
     if (this.auth) {
       const t = await this.auth.ensure();
@@ -48,9 +51,11 @@ export class GameBoxApi {
       return t;
     }
     if (this.token && this.player && Date.parse(this.player.expiresAt) - Date.now() > 60_000) return this.player;
-    // В режиме без авторизации (OpenAccess) гостевой вход не нужен:
-    // сервер узнаёт игрока по (IP + ник) при создании/входе в комнату.
-    return null;
+    const body = this.token ? { nick: this.nick, token: this.token } : { nick: this.nick };
+    const r = await this.request('POST', '/api/v1/guest-sessions', body, { auth: false });
+    this.token = r.token;
+    this.player = r;
+    return r;
   }
 
   /** Какие способы входа доступны (devAccount — только на сервере разработки). */
@@ -76,15 +81,13 @@ export class GameBoxApi {
   }
 
   async createRoom(game, mode) {
-    // в режиме без авторизации ник вместо токена: сервер узнаёт игрока по (IP + ник)
-    const body = { game, mode };
-    if (!this.token && this.nick) body.nick = this.nick;
-    return this.request('POST', '/api/v1/rooms', body, { auth: false });
+    await this.ensureGuest();
+    return this.request('POST', '/api/v1/rooms', { game, mode });
   }
 
-  async joinRoom(code, nick) {
-    const body = nick ? { nick } : {};
-    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/seats`, body, { auth: false });
+  async joinRoom(code) {
+    await this.ensureGuest();
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/seats`, {});
   }
 
   /** Встать в очередь; ответ приходит, когда соперник найден или истекло время ожидания. */

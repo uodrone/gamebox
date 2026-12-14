@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameBox.Server.Shared.Persistence;
 
-/// <summary>База GameBoxServer (ТЗ 11). Standalone-режим: только история матчей и рекорды по нику.</summary>
+/// <summary>База сервера отдельной версии SnowCraft: история матчей и рекорды по нику.</summary>
 public sealed class GameBoxDbContext(DbContextOptions<GameBoxDbContext> options) : DbContext(options), IUnitOfWork
 {
     public DbSet<Match> Matches => Set<Match>();

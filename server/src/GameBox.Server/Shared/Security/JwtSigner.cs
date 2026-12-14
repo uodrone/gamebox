@@ -44,7 +44,11 @@ public sealed class JwtSigner
     }
 
     /// <summary>Проверить токен; при успехе вернуть claims.</summary>
-    public bool TryValidate(string? token, string audience, out JsonObject claims)
+    /// <param name="token">Токен JWT.</param>
+    /// <param name="audience">Ожидаемая аудитория.</param>
+    /// <param name="claims">Claims при успехе.</param>
+    /// <param name="expiredGrace">Сколько токен остаётся годным после срока: только для продления гостя, не для входа.</param>
+    public bool TryValidate(string? token, string audience, out JsonObject claims, TimeSpan expiredGrace = default)
     {
         claims = [];
         if (string.IsNullOrEmpty(token) || token.Length > 2048) return false;
@@ -59,7 +63,7 @@ public sealed class JwtSigner
             if (JsonNode.Parse(FromBase64Url(parts[1])) is not JsonObject payload) return false;
             if (payload["aud"]?.GetValue<string>() != audience) return false;
             var exp = payload["exp"]?.GetValue<long>() ?? 0;
-            if (exp <= _time.GetUtcNow().ToUnixTimeSeconds()) return false;
+            if (exp + (long)expiredGrace.TotalSeconds <= _time.GetUtcNow().ToUnixTimeSeconds()) return false;
             claims = payload;
             return true;
         }

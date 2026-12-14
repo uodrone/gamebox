@@ -54,7 +54,7 @@ public sealed class ArchitectureTests
     public void Домен_не_трогает_репозитории_и_сущности_чужого_домена()
     {
         var domains = Domains();
-        Assert.Contains("Leaderboards", domains);
+        Assert.Contains("NickScores", domains);
         foreach (var domain in domains)
         {
             var foreign = domains.Where(d => d != domain)
