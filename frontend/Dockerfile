@@ -1,10 +1,11 @@
 # Frontend: сборка на Node.js, готовая статика раздаётся Caddy (ТЗ 18.2). Контекст — корень репозитория.
 FROM node:24-alpine AS build
 WORKDIR /src
-COPY games/snowcraft/client/package.json games/snowcraft/client/
-RUN cd games/snowcraft/client && npm install --no-audit --no-fund
-COPY frontend/package.json frontend/
-RUN cd frontend && npm install --no-audit --no-fund
+# зависимости — строго по package-lock.json: образ не меняется от выхода новых версий пакетов
+COPY games/snowcraft/client/package.json games/snowcraft/client/package-lock.json games/snowcraft/client/
+RUN cd games/snowcraft/client && npm ci --no-audit --no-fund
+COPY frontend/package.json frontend/package-lock.json frontend/
+RUN cd frontend && npm ci --no-audit --no-fund
 COPY games/snowcraft/client/ games/snowcraft/client/
 COPY frontend/ frontend/
 RUN cd games/snowcraft/client && npm run build && cd ../../../frontend && npm run build
