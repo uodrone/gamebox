@@ -40,13 +40,13 @@ describe('тексты конца игры', () => {
       expect(all(c)).not.toContain('Поражение');
     }
   });
-  it('поражение в декабре и январе: приветствие, затем реванш и пожелание удачи', () => {
-    const a = GameText.endContent({ won: false, mood: 'before', round: 3, score: 40 });
-    expect(a.greeting).toBe('С наступающим Новым годом!');
-    expect(a.greetingFirst).toBe(true);
-    expect(a.lines[0]).toBe(GameText.wishLostNewYear);
-    const b = GameText.endContent({ won: false, mood: 'after', round: 3, score: 40 });
-    expect(b.greeting).toBe('С Новым годом!');
+  it('поражение в декабре и январе: реванш и новогоднее пожелание без отдельного приветствия', () => {
+    for (const mood of ['before', 'after']) {
+      const c = GameText.endContent({ won: false, mood, round: 3, score: 40 });
+      expect(c.greeting).toBe('');
+      expect(c.lines[0]).toBe(GameText.wishLostNewYear);
+      expect(c.lines[0]).toContain('С Новым годом!');
+    }
   });
   it('поражение вне сезона: без новогодних слов', () => {
     const c = GameText.endContent({ won: false, mood: null, round: 5, score: 80 });
@@ -54,14 +54,15 @@ describe('тексты конца игры', () => {
     expect(all(c)).not.toMatch(/Нов(ым|ого) год/);
     expect(c.stats[0]).toContain('5');
   });
-  it('победа в сезон: «Победа!», приветствие и новогоднее пожелание', () => {
-    const c = GameText.endContent({ won: true, mood: 'after', round: 20, score: 900 });
-    expect(c.title).toBe('Победа!');
-    expect(c.greeting).toBe('С Новым годом!');
+  it('победа в сезон: «Ты победил!» и новогоднее пожелание', () => {
+    const c = GameText.endContent({ won: true, mood: 'after', round: 10, score: 900 });
+    expect(c.title).toBe('Ты победил!');
+    expect(c.greeting).toBe('');
     expect(c.lines[0]).toBe(GameText.wishWonNewYear);
   });
   it('победа вне сезона: поздравление чемпиону и мотивационная речь', () => {
-    const c = GameText.endContent({ won: true, mood: null, round: 20, score: 900 });
+    const c = GameText.endContent({ won: true, mood: null, round: 10, score: 900 });
+    expect(c.title).toBe('Ты победил!');
     expect(c.greeting).toBe(GameText.cheer);
     expect(c.lines[0]).toBe(GameText.speech);
     expect(all(c)).not.toMatch(/Нов(ым|ого) год/);

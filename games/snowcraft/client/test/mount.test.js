@@ -166,7 +166,7 @@ describe('подключение к странице', () => {
     FrameLoop.pump(200);
     expect(game.state).toBe('over');
     expect(host.shadowRoot.querySelector('h1').textContent).toBe('Реванш уже ждёт!');
-    expect(host.shadowRoot.querySelector('.greet').textContent).toBe('С Новым годом!');
+    expect(host.shadowRoot.textContent).toContain('удача обязательно улыбнется. С Новым годом!');
     host.shadowRoot.querySelector('.btn').click();
     expect(game.state).toBe('playing');
     expect(game.game.round).toBe(1);

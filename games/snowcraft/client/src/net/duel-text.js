@@ -6,7 +6,7 @@ export class DuelText {
   static lobbyTitle = 'Дуэль 3 на 3';
   static seriesLabel = 'Серия';
   static waitingOpponent = 'Ждём соперника. Отправьте ему ссылку-приглашение.';
-  static rules = `Серия до ${DUEL_WINS_TO_MATCH} побед. У каждого по три мальчика, мальчик выбывает со второго попадания.`;
+  static rules = `Серия до ${DUEL_WINS_TO_MATCH} побед. У каждого по три персонажа, персонаж выбывает после 2 попаданий.`;
   static youAreRed = 'Вы играете красными (справа внизу).';
   static youAreGreen = 'Вы играете зелёными (слева вверху).';
   static ready = 'Я готов!';

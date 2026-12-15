@@ -71,16 +71,30 @@ class StandaloneBuild {
     copyFileSync('standalone/standalone.css', `${out}/assets/standalone.css`);
     mkdirSync(`${out}/assets/standalone`, { recursive: true });
     for (const img of readdirSync('standalone/img')) copyFileSync(`standalone/img/${img}`, `${out}/assets/standalone/${img}`);
-    copyFileSync('standalone/index.html', `${out}/index.html`);
-    copyFileSync('standalone/index.html', `${out}/games/snowcraft/index.html`);
     const game = `${FrontendBuild.GAME_DIST}/snowcraft-platform.min.js`;
     if (!existsSync(game)) throw new Error('Нет сборки игры: выполните npm run build в games/snowcraft/client');
     copyFileSync(game, `${out}/assets/snowcraft-platform.min.js`);
+    const page = StandaloneBuild.versioned(readFileSync('standalone/index.html', 'utf8'), out);
+    writeFileSync(`${out}/index.html`, page);
+    writeFileSync(`${out}/games/snowcraft/index.html`, page);
     writeFileSync(`${out}/build.txt`, `${new Date().toISOString()}
 `);
     for (const f of ['embed.js', 'assets/standalone-page.js', 'assets/snowcraft-platform.min.js']) {
       console.log(`${f.padEnd(36)} ${(readFileSync(`${out}/${f}`).length / 1024).toFixed(1).padStart(6)} КБ`);
     }
+  }
+
+  /**
+   * Ссылки страницы на /assets/… получают ?v=<хеш содержимого>: после выкладки браузер берёт новые стили и скрипты,
+   * а не закэшированные прежние (сервер отдаёт статику без явных правил кэширования).
+   */
+  static versioned(html, out) {
+    return html.replace(/(src|href)="\/assets\/([^"?]+)"/g, (whole, attr, file) => {
+      const path = `${out}/assets/${file}`;
+      if (!existsSync(path)) throw new Error(`index.html ссылается на отсутствующий ${path}`);
+      const hash = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 10);
+      return `${attr}="/assets/${file}?v=${hash}"`;
+    });
   }
 }
 

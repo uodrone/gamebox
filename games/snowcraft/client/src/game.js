@@ -322,7 +322,7 @@ export class SnowCraftGame {
         this._cancelDrag();
         this.state = 'banner';
         this.phaseTicks = BANNER_TICKS;
-        this.ui.showBanner(GameText.roundWon(g.round), GameText.roundNext(SnowCraftSim.enemiesForRound(g.round + 1)));
+        this.ui.showBanner(GameText.roundWon(g.round), GameText.roundWonLine);
       } else if (g.phase === 'lost' || g.phase === 'won') {
         this._cancelDrag();
         this.state = 'ending';

@@ -7,16 +7,17 @@ export class GameText {
   static score = 'Очки';
   static foes = 'Соперники';
   static how = [
-    'Нажми на своего мальчика, потяни его по полю и держи кнопку: сила броска растёт.',
-    'Отпусти кнопку — бросок. Твой мальчик выбывает со 2-го попадания, соперник — с 3-го.',
-    `Выбей всех мальчиков компьютера и пройди ${FINAL_ROUND} раундов.`,
+    'Выбери персонажа, нажми на левую кнопку мыши и потяни его по полю — держи кнопку, чтобы набрать силу броска.',
+    'Отпусти кнопку — и снежок полетит в цель.',
+    'Запомни, твой персонаж выбывает после 2 попаданий, соперник — после 3.',
+    `Выбей всех противников и пройди ${FINAL_ROUND} раундов. Удачи!`,
   ];
   static play = 'Играть';
   static again = 'Играть снова';
   static paused = 'Пауза';
   static resume = 'Продолжить';
   static lost = 'Поражение';
-  static won = 'Победа!';
+  static won = 'Ты победил!';
   static pauseBtn = 'Пауза';
   static soundOn = 'Звук включён';
   static soundOff = 'Звук выключен';
@@ -24,25 +25,15 @@ export class GameText {
   static greetingBefore = 'С наступающим Новым годом!';
   static greetingAfter = 'С Новым годом!';
   static revenge = 'Реванш уже ждёт!';
-  static wishLostNewYear = 'Пусть в новом году удача будет на вашей стороне.';
+  static roundWonLine = 'Снежки летят точно в цель! Играем дальше!';
+  static wishLostNewYear = 'Снежки — дело случая, а победа — дело следующей попытки. Попробуй ещё раз, и удача обязательно улыбнется. С Новым годом!';
   static wishLost = 'Удача любит упорных: следующая партия обязательно получится.';
-  static wishWonNewYear = 'Пусть и в новом году всё получается с первого броска!';
+  static wishWonNewYear = 'Снежки — твоя новая суперсила. Пусть новый год принесет столько же побед и отличного настроения!';
   static cheer = 'Поздравляем, чемпион!';
   static speech = `${FINAL_ROUND} раундов позади, и ни один бросок не прошёл зря. Ты выстоял против десятков соперников и доказал: терпение, меткость и холодная голова побеждают любое число противников. Забирай это настроение с собой: любой вызов проходится так же, раунд за раундом, бросок за броском.`;
 
   static roundWon(n) {
     return `Раунд ${n} выигран!`;
-  }
-
-  /** «мальчик / мальчика / мальчиков» по числу. */
-  static boys(m) {
-    if (m % 10 === 1 && m % 100 !== 11) return 'мальчик';
-    if (m % 10 >= 2 && m % 10 <= 4 && (m % 100 < 12 || m % 100 > 14)) return 'мальчика';
-    return 'мальчиков';
-  }
-
-  static roundNext(m) {
-    return `Дальше: у компьютера ${m} ${GameText.boys(m)}`;
   }
 
   static reached(r) {
@@ -65,13 +56,16 @@ export class GameText {
     return { title: GameText.title, greeting: GameText.seasonGreeting(mood), greetingFirst: false, lines: GameText.how };
   }
 
-  /** Содержимое экрана конца игры: поражение без слова «Поражение», победа с поздравлением. */
+  /**
+   * Содержимое экрана конца игры: поражение без слова «Поражение», победа с поздравлением.
+   * В новогодний сезон — новогодние тексты (поздравление уже внутри них, отдельного приветствия нет),
+   * вне сезона — нейтральные.
+   */
   static endContent({ won, mood, round, score }) {
-    const greeting = GameText.seasonGreeting(mood);
     if (won) {
       return {
         title: GameText.won,
-        greeting: greeting || GameText.cheer,
+        greeting: mood ? '' : GameText.cheer,
         greetingFirst: true,
         lines: [mood ? GameText.wishWonNewYear : GameText.speech],
         stats: [GameText.finalScore(score)],
@@ -79,7 +73,7 @@ export class GameText {
     }
     return {
       title: GameText.revenge,
-      greeting,
+      greeting: '',
       greetingFirst: true,
       lines: [mood ? GameText.wishLostNewYear : GameText.wishLost],
       stats: [GameText.reached(round), GameText.finalScore(score)],

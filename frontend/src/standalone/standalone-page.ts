@@ -11,8 +11,9 @@ import { NickMemory } from './nick-memory';
 import { NickScoresClient, type NickScoreResult } from './nick-scores-client';
 
 class StandaloneText {
-  static readonly searching = 'Ищем соперника…';
+  static readonly searching = (seconds: number) => `Ищем соперника… ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   static readonly notFound = 'Соперник пока не нашёлся. Сыграйте с компьютером или попробуйте ещё раз.';
+  static readonly searchMoved = 'Поиск соперника продолжается в другой вкладке.';
   static readonly creating = 'Создаём комнату…';
   static readonly joining = 'Подключаемся к комнате друга…';
   static readonly inviteHint = 'Отправьте ссылку другу. Комната ждёт 10 минут.';
@@ -36,6 +37,8 @@ class StandaloneText {
 
 export class StandalonePage {
   static readonly GAME = 'snowcraft';
+  /** Сколько всего ищем соперника в быстрой игре, прежде чем предложить сыграть с компьютером. */
+  static readonly QUICK_SEARCH_MS = 60_000;
 
   private readonly params = new URLSearchParams(window.location.search);
   private readonly bridge = new HostBridge(this.params);
@@ -157,26 +160,44 @@ export class StandalonePage {
     }
   }
 
+  /**
+   * Быстрая игра: сервер держит запрос до QuickMatchWaitSeconds (15 с), а страница повторяет его до QUICK_SEARCH_MS,
+   * чтобы двое, пришедшие с разницей больше 15 с, всё же встретились. Пока идёт поиск, на карточке крутится индикатор,
+   * а в статусе идёт счётчик времени.
+   */
   async quickMatch(): Promise<void> {
-    this.quickAbort = new AbortController();
-    this.setBusy(true, StandaloneText.searching);
+    const abort = new AbortController();
+    this.quickAbort = abort;
+    const started = Date.now();
+    const tick = () => this.setBusy(true, StandaloneText.searching(Math.floor((Date.now() - started) / 1000)));
+    tick();
+    const ticker = window.setInterval(tick, 1000);
+    this.el.quick.classList.add('is-searching');
+    this.el.status.classList.add('is-searching');
     this.el.cancel.hidden = false;
     try {
-      const r = await this.api.quickMatch(StandalonePage.GAME, 'duel', this.quickAbort.signal);
-      this.rememberGuest();
-      this.el.cancel.hidden = true;
-      if (r.status === 'matched' && r.code && r.ticket) {
-        this.setBusy(false, '');
-        this.startDuel({ code: r.code, ticket: r.ticket, seat: r.seat, expiresAt: new Date(Date.now() + 600_000).toISOString() }, true);
-      } else {
-        this.setBusy(false, r.status === 'timeout' ? StandaloneText.notFound : '');
+      for (;;) {
+        const r = await this.api.quickMatch(StandalonePage.GAME, 'duel', abort.signal);
+        this.rememberGuest();
+        if (r.status === 'matched' && r.code && r.ticket) {
+          this.setBusy(false, '');
+          this.startDuel({ code: r.code, ticket: r.ticket, seat: r.seat, expiresAt: new Date(Date.now() + 600_000).toISOString() }, true);
+          return;
+        }
+        if (r.status === 'timeout' && Date.now() - started < StandalonePage.QUICK_SEARCH_MS) continue;
+        // cancelled без нашей отмены — этот же гость начал поиск в другой вкладке
+        this.setBusy(false, r.status === 'timeout' ? StandaloneText.notFound : StandaloneText.searchMoved);
+        return;
       }
     } catch (err) {
-      this.el.cancel.hidden = true;
       if ((err as Error).name === 'AbortError') this.setBusy(false, '');
       else this.fail(err);
     } finally {
-      this.quickAbort = null;
+      window.clearInterval(ticker);
+      this.el.quick.classList.remove('is-searching');
+      this.el.status.classList.remove('is-searching');
+      this.el.cancel.hidden = true;
+      if (this.quickAbort === abort) this.quickAbort = null;
     }
   }
 
