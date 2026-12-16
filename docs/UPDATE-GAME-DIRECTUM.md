@@ -1,50 +1,55 @@
-# Обновление «Снежной битвы» на game.directum.ru
+# Как обновить «Снежную битву» на game.directum.ru
 
-Инструкция для администраторов сервера. Сейчас на https://game.directum.ru/ работает сборка от 7 декабря 2026 года (заголовок страницы «SnowCraft — снежная битва»). Её заменяет версия из ветки `release/snowballs-only` репозитория https://github.com/uodrone/gamebox.
+Сейчас на https://game.directum.ru/ крутится сборка от 7 декабря — та, где в заголовке вкладки ещё «SnowCraft». Её нужно заменить на версию из ветки `release/snowballs-only` (https://github.com/uodrone/gamebox).
 
-Общие сведения о варианте без Docker — [STANDALONE-NATIVE.md](STANDALONE-NATIVE.md), разделы 4–5. Здесь — конкретные шаги для этого сервера и то, что отличается от старой сборки.
+Сама игра при переключении будет недоступна меньше минуты. Старую версию по дороге не трогаем, так что если что-то пойдёт не так, откатиться можно за пару команд (раздел 8).
 
-## 1. Что меняется и почему нельзя просто скопировать файлы
+Если нужно больше подробностей про вариант без Docker, они в [STANDALONE-NATIVE.md](STANDALONE-NATIVE.md), разделы 4 и 5. Здесь — только то, что касается именно этого сервера.
 
-| Было | Стало | Что сделать |
-| --- | --- | --- |
-| Секрет подписи зашит в `appsettings.json` | Секрет обязателен и задаётся только в настройках сервера; без него сервер не запускается | Задать `GameBox__TokenSecret` (шаг 4) |
-| Игрок определялся по IP — коллеги из одного офиса считались одним игроком | Игрок — гость браузера (`guest:<GUID>`), IP используется только для ограничения частоты запросов | Задать `GameBox__TrustedProxies__0`, иначе все игроки для сервера — один IP nginx и делят общие лимиты (16 соединений дуэлей, 30 входов в минуту на всех) |
-| Рекорды выключены | Рекорды по нику включены, ник закреплён за браузером | PostgreSQL и `ConnectionStrings__GameBox` (шаг 3) |
-| База — миграция `StandaloneReset` | Другая цепочка миграций | Новая пустая база (шаг 3) |
-| nginx отдаёт страницу сам, на сервер — только API | Страницу, API и WebSocket отдаёт сервер игр, nginx только проксирует | Заменить конфигурацию nginx (шаг 5) |
+## 1. Почему просто скопировать файлы не получится
 
-## 2. До начала
+Новая версия устроена немного иначе, и пять вещей придётся настроить:
 
-На сервере:
+- **Секрет подписи.** В старой сборке он был зашит прямо в код. Теперь его нужно задать в настройках, иначе сервер просто не запустится.
+- **Адрес прокси.** Раньше игрок определялся по IP, и все коллеги из одного офиса для игры были одним человеком — отсюда и не работала быстрая игра. Теперь у каждого браузера свой гость, а IP нужен только для защиты от флуда. Но если не сказать серверу, что перед ним стоит nginx, он решит, что все игроки — это один IP самого nginx, и на всех разом будет 16 соединений и 30 входов в минуту. Игра встанет при первом же наплыве.
+- **Рекорды.** Раньше были выключены, теперь работают, и им нужна база PostgreSQL.
+- **База.** Старую базу новая версия не поймёт, поэтому заводим новую пустую. Терять там нечего: рекорды не сохранялись.
+- **nginx.** Сейчас он сам отдаёт страницу, а на сервер шлёт только запросы API. Теперь всё, включая страницу, отдаёт сервер игры, а nginx только передаёт запросы. Конфиг надо заменить.
+
+## 2. Сначала проверим сервер
 
 ```bash
-lsb_release -ds          # Ubuntu 22.04 или 24.04: .NET 10 на Ubuntu 20.04 не поддерживается
-nginx -v                 # сейчас 1.18 — учтено в шаге 5
-dotnet --list-runtimes   # нужен Microsoft.AspNetCore.App 10.0.x, лучше 10.0.16 и новее (исправления безопасности)
+lsb_release -ds          # нужна Ubuntu 22.04 или 24.04 — на 20.04 .NET 10 не работает
+nginx -v                 # сейчас там 1.18, это учтём в разделе 5
+dotnet --list-runtimes   # нужен Microsoft.AspNetCore.App 10.0.x, лучше 10.0.16 или новее
 psql --version           # PostgreSQL 15 или новее
 ```
 
-Если ASP.NET Core Runtime 10 нет или он старше 10.0.16 — `sudo apt install aspnetcore-runtime-10.0` (репозиторий Microsoft или дистрибутива).
+Если .NET 10 нет или он старше 10.0.16, поставьте `aspnetcore-runtime-10.0` через `apt` — в новых версиях закрыты уязвимости.
 
-Запишите, где лежит текущая сборка и как она запущена (`systemctl list-units | grep -i -E "snow|game"`, `ls /etc/nginx/sites-enabled /etc/nginx/conf.d`): это нужно для отката (шаг 8).
+И заодно запишите, где сейчас лежит старая сборка и как она запущена — это пригодится для отката:
 
-## 3. База данных
+```bash
+systemctl list-units | grep -i -E "snow|game"
+ls /etc/nginx/sites-enabled /etc/nginx/conf.d
+```
 
-Старая версия рекорды не хранила, переносить нечего. Создайте новую пустую базу — таблицы сервер создаст сам при первом запуске:
+## 3. Заводим базу
+
+Новая пустая база, таблицы сервер создаст сам при первом запуске:
 
 ```bash
 sudo -u postgres psql -c "CREATE USER snowcraft WITH PASSWORD '<пароль>';"
 sudo -u postgres psql -c "CREATE DATABASE snowcraft OWNER snowcraft;"
 ```
 
-Старую базу (если она есть) не трогайте до проверки новой версии. Не подключайте новую версию к старой базе: её миграции с ней несовместимы, сервер не запустится.
+Старую базу, если она есть, пока не удаляйте — пусть лежит до тех пор, пока не убедимся, что новая версия работает. И не подключайте к ней новую версию: она там не стартует.
 
-Копии базы — раз в сутки через cron ([STANDALONE-NATIVE.md](STANDALONE-NATIVE.md), раздел 4).
+Про ежедневные копии базы через cron — в [STANDALONE-NATIVE.md](STANDALONE-NATIVE.md), раздел 4.
 
-## 4. Сборка и установка
+## 4. Собираем и ставим
 
-**Сборка** — на любой машине с Node.js 24, .NET SDK 10 и git (сервер для этого не нужен):
+**Сборка.** Делается на любой машине, где есть Node.js 24, .NET SDK 10 и git — сам сервер для этого не нужен:
 
 ```bash
 git clone -b release/snowballs-only https://github.com/uodrone/gamebox.git
@@ -52,18 +57,18 @@ cd gamebox
 node deploy/native/build-package.mjs --out ./out/snowcraft --site https://game.directum.ru/ --embed https://test-www.directum.ru
 ```
 
-Результат — папка `out/snowcraft`: сервер игр и страница игры в `wwwroot`. Файл `web.config` в ней — только для IIS, на Linux он не нужен.
+Получится папка `out/snowcraft` с сервером и страницей игры (она в `wwwroot`). Файл `web.config` в ней нужен только для Windows, на Linux его не копируем.
 
-**Установка** на сервер — в отдельную папку, старую сборку не перезаписывать:
+**Установка.** Кладём в отдельную папку, чтобы не задеть старую сборку:
 
 ```bash
 sudo mkdir -p /opt/snowcraft
-sudo rsync -a --delete --exclude web.config ./out/snowcraft/ /opt/snowcraft/   # или scp и распаковка
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin snowcraft     # если пользователя ещё нет
+sudo rsync -a --delete --exclude web.config ./out/snowcraft/ /opt/snowcraft/   # или через scp
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin snowcraft     # если такого пользователя ещё нет
 sudo chown -R root:snowcraft /opt/snowcraft && sudo chmod -R o-rwx /opt/snowcraft
 ```
 
-**Настройки** — `/etc/snowcraft/snowcraft.env` (шаблон `deploy/native/snowcraft.env.example`), права `600`, владелец root:
+**Настройки.** Лежат в `/etc/snowcraft/snowcraft.env`, в нём будут пароли, поэтому права только у root:
 
 ```bash
 sudo mkdir -p /etc/snowcraft
@@ -71,24 +76,24 @@ sudo cp deploy/native/snowcraft.env.example /etc/snowcraft/snowcraft.env
 sudo chmod 600 /etc/snowcraft/snowcraft.env
 ```
 
-Заполните:
+Внутри должно получиться примерно так:
 
 ```ini
-# openssl rand -base64 36 — не короче 32 символов; хранить только здесь
+# секрет: openssl rand -base64 36 (не короче 32 символов), больше нигде его не храним
 GameBox__TokenSecret=<секрет>
 GameBox__Frontend__Games__snowcraft=https://game.directum.ru/
 GameBox__AllowedOrigins__0=https://game.directum.ru
-# сайты, на которые встраивается игра (ключ main — как в data-gamebox-site на странице сайта)
+# сайты, на которые встраивается игра; main — тот же ключ, что в data-gamebox-site на странице сайта
 GameBox__EmbedSites__main__0=https://test-www.directum.ru
 GameBox__EmbedSites__main__1=https://www.directum.ru
-ConnectionStrings__GameBox=Host=localhost;Database=snowcraft;Username=snowcraft;Password=<пароль из шага 3>
-# токен скрытия неприемлемых ников (openssl rand -hex 32); пусто — скрытие выключено
+ConnectionStrings__GameBox=Host=localhost;Database=snowcraft;Username=snowcraft;Password=<пароль из раздела 3>
+# токен, чтобы прятать неприличные ники (openssl rand -hex 32); оставите пустым — прятать будет нельзя
 GameBox__NickScores__AdminToken=<токен>
 GameBox__Season=s1
 Observability__MetricsEnabled=true
 ```
 
-Остальное уже задано в `deploy/native/snowcraft.service`: адрес `127.0.0.1:8080`, включённые рекорды, nginx на этой машине как доверенный прокси (`GameBox__TrustedProxies__0=127.0.0.1`). Если nginx стоит на другой машине — замените там `127.0.0.1` на её IP.
+Остальное уже прописано в `deploy/native/snowcraft.service`: сервер слушает `127.0.0.1:8080`, рекорды включены, а nginx на этой же машине считается доверенным прокси (`GameBox__TrustedProxies__0=127.0.0.1`). Если nginx стоит на другой машине, поменяйте там `127.0.0.1` на её IP.
 
 **Сервис:**
 
@@ -97,84 +102,84 @@ sudo cp deploy/native/snowcraft.service /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
 
-Если старая сборка тоже слушает порт 8080 — остановите её непосредственно перед запуском новой (шаг 6).
+Запускать пока не нужно: если старая сборка тоже сидит на порту 8080, они подерутся. Запустим в разделе 6.
 
 ## 5. nginx
 
-Возьмите `deploy/nginx/snowcraft.conf` и поправьте под этот сервер:
+Берём за основу `deploy/nginx/snowcraft.conf` и правим три вещи:
 
-1. `snowcraft.example.ru` → `game.directum.ru` (в обоих `server_name` и путях сертификата);
-2. пути `ssl_certificate` и `ssl_certificate_key` — те, что сейчас используются для game.directum.ru;
-3. **nginx 1.18 не знает директиву `http2 on;`** (она появилась в 1.25.1). Замените две строки
+1. `snowcraft.example.ru` меняем на `game.directum.ru` — в обоих `server_name` и в путях к сертификату.
+2. Пути `ssl_certificate` и `ssl_certificate_key` ставим те же, что сейчас у game.directum.ru.
+3. На сервере nginx 1.18, а он не знает директиву `http2 on;` — она появилась только в 1.25. Поэтому вместо
 
    ```nginx
    listen 443 ssl;
    http2 on;
    ```
 
-   на
+   пишем
 
    ```nginx
    listen 443 ssl http2;
    ```
 
-   и так же для `listen [::]:443 ssl;`.
+   и то же самое для строки `listen [::]:443 ssl;`.
 
-Новый файл заменяет текущий блок `server` для game.directum.ru: старый (с отдачей статики из папки) сохраните под другим именем вне `sites-enabled`/`conf.d` — для отката. Два блока с одним `server_name` одновременно включать нельзя.
+Новый файл заменяет текущий блок `server` для game.directum.ru. Старый не удаляйте, а переложите куда-нибудь вне `sites-enabled` и `conf.d` — он понадобится для отката. Включёнными одновременно оба быть не могут: у них один и тот же `server_name`.
 
-Конфигурация закрывает снаружи `/metrics`, `/swagger`, `/openapi` и администрирование ников, проксирует WebSocket `/ws` с долгими таймаутами и передаёт серверу реальный IP игрока.
+В этом конфиге уже закрыты снаружи служебные адреса (`/metrics`, `/swagger`, `/openapi`, скрытие ников), настроен WebSocket для дуэлей с долгими таймаутами, и серверу передаётся настоящий IP игрока.
 
-## 6. Переключение
+## 6. Переключаемся
 
 ```bash
-sudo nginx -t                                   # синтаксис новой конфигурации
+sudo nginx -t                                   # проверить, что nginx принимает новый конфиг
 sudo systemctl stop <старый сервис>             # если он занимает 127.0.0.1:8080
 sudo systemctl enable --now snowcraft
-curl -s http://127.0.0.1:8080/health            # Healthy
-journalctl -u snowcraft -n 50 --no-pager        # «Применена миграция …», без ошибок
+curl -s http://127.0.0.1:8080/health            # должно ответить Healthy
+journalctl -u snowcraft -n 50 --no-pager        # «Применена миграция …» и никаких ошибок
 sudo systemctl reload nginx
 ```
 
-Простой — от остановки старого сервиса до `reload nginx`, обычно меньше минуты.
+Игра недоступна только между остановкой старого сервиса и перезагрузкой nginx — обычно это меньше минуты.
 
-## 7. Проверка
+## 7. Проверяем, что всё работает
 
-Снаружи (с любого компьютера):
-
-```bash
-curl -s https://game.directum.ru/ | grep -o '<title>[^<]*'                 # <title>Снежная битва
-curl -s https://game.directum.ru/config.json                               # JSON с адресом игры
-curl -s https://game.directum.ru/api/v1/nick-scores/snowcraft              # {"game":"snowcraft",…,"total":0}
-curl -s -o /dev/null -w '%{http_code}\n' https://game.directum.ru/metrics  # 404
-curl -sI "https://game.directum.ru/?site=main&embed=1" | grep -i frame-ancestors   # 'self' https://test-www.directum.ru https://www.directum.ru
-```
-
-В браузере:
-
-1. https://game.directum.ru/ — экран выбора режима с карточками; после Ctrl+F5 стили новые.
-2. «С компьютером» — партия до конца, ввести ник, «Сохранить» — ник появился в «Рекордах».
-3. «Быстрая игра» — **в двух разных браузерах** (или обычное окно и окно инкогнито; две вкладки одного браузера — один игрок): у обоих крутится индикатор со счётчиком, через несколько секунд начинается дуэль.
-4. «Пригласить друга» — ссылка открывается во втором браузере, дуэль начинается.
-5. Страница https://test-www.directum.ru/clients/congratulations/happy-new-year-2026 — игра встроена и работает.
-
-Реальный IP игрока сервер в журнал не пишет, поэтому настройку прокси проверьте явно — без неё игроки массово получают «Слишком много запросов» и не могут подключиться к дуэлям:
+С любого компьютера:
 
 ```bash
-systemctl show snowcraft -p Environment | grep -o 'GameBox__TrustedProxies__0=[^ ]*'   # 127.0.0.1 (IP машины с nginx)
-grep -c 'X-Forwarded-For' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/* 2>/dev/null   # в файле игры — 2
+curl -s https://game.directum.ru/ | grep -o '<title>[^<]*'                       # <title>Снежная битва
+curl -s https://game.directum.ru/config.json                                     # JSON с адресом игры
+curl -s https://game.directum.ru/api/v1/nick-scores/snowcraft                    # {"game":"snowcraft",…,"total":0}
+curl -s -o /dev/null -w '%{http_code}\n' https://game.directum.ru/metrics        # 404 — так и должно быть
+curl -sI "https://game.directum.ru/?site=main&embed=1" | grep -i frame-ancestors  # 'self' https://test-www.directum.ru https://www.directum.ru
 ```
 
-## 8. Откат
+И руками в браузере:
+
+1. Открыть https://game.directum.ru/ — должен быть экран выбора режима с карточками. Если вид старый, нажмите Ctrl+F5.
+2. «С компьютером» — доиграть партию, ввести ник, нажать «Сохранить». Ник должен появиться в «Рекордах».
+3. «Быстрая игра» — запустить **в двух разных браузерах** (или в обычном окне и в инкогнито). Две вкладки одного браузера — это один и тот же игрок, он сам с собой не встретится. У обоих должен крутиться индикатор со счётчиком, а через несколько секунд начаться дуэль.
+4. «Пригласить друга» — открыть ссылку во втором браузере, дуэль должна начаться.
+5. На странице https://test-www.directum.ru/clients/congratulations/happy-new-year-2026 игра встроена и работает.
+
+Отдельно стоит проверить прокси. Сервер не пишет IP игроков в журнал, поэтому по логам ошибку не увидеть — а без этой настройки игроки начнут получать «Слишком много запросов» и не смогут попасть в дуэли:
+
+```bash
+systemctl show snowcraft -p Environment | grep -o 'GameBox__TrustedProxies__0=[^ ]*'   # 127.0.0.1 или IP машины с nginx
+grep -c 'X-Forwarded-For' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/* 2>/dev/null   # в файле игры должно быть 2
+```
+
+## 8. Если что-то пошло не так
 
 ```bash
 sudo systemctl disable --now snowcraft
-# вернуть прежний файл nginx на место нового
+# вернуть на место старый файл nginx
 sudo nginx -t && sudo systemctl reload nginx
 sudo systemctl start <старый сервис>
 ```
 
-Старая сборка и её база не менялись, поэтому откат возвращает всё как было. Новая база `snowcraft` при откате не мешает.
+Старая сборка и её база всё это время лежали нетронутыми, так что после этого всё будет как раньше. Новая база `snowcraft` при этом никому не мешает — её можно удалить потом или оставить для следующей попытки.
 
-## 9. Обновления в дальнейшем
+## 9. Как обновлять дальше
 
-Новая сборка той же ветки: шаг 4 без создания пользователя и настроек (`rsync` в `/opt/snowcraft`, кроме `web.config`), затем `sudo systemctl restart snowcraft`. Миграции базы сервер применяет сам. Ссылки на стили и скрипты страницы содержат метку версии, поэтому игроки получают новую страницу без очистки кэша.
+Когда в ветке появится что-то новое: собрать заново (раздел 4), залить через `rsync` в `/opt/snowcraft` — пользователя и настройки заново создавать не нужно — и выполнить `sudo systemctl restart snowcraft`. Изменения в базе сервер применит сам. Чистить кэш игрокам тоже не придётся: у файлов страницы в ссылках стоит метка версии, и браузер сам подтянет новые.
