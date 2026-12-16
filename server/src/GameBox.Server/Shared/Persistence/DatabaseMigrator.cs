@@ -13,7 +13,7 @@ public static class DatabaseMigrator
         if (!db.Database.IsRelational())
         {
             await db.Database.EnsureCreatedAsync(ct);
-            logger.LogWarning("ConnectionStrings:GameBox не задана: таблицы лидеров и матчи хранятся в памяти до перезапуска");
+            logger.LogWarning("ConnectionStrings:GameBox не задана: рекорды по нику и история матчей хранятся в памяти до перезапуска");
             return;
         }
         // база может ещё подниматься (compose стартует сервисы параллельно): несколько попыток
